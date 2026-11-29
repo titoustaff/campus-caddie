@@ -1068,6 +1068,12 @@ function domaine(t) {
   for (const k of MES_SPECS) { const v = valeurSpec(t, k); if (v > 0 && (!best || v > best.v)) best = { k, v }; }
   return best;
 }
+// JUCO sans diplôme propre au projet, mais avec un tronc commun de transfert (Associate of Science / Arts) :
+// on y suit les cours de base, puis on entre en 3e année de bachelor ailleurs. Remarque de Quentin (29/11) :
+// ce n'est pas « pas ton domaine ».
+const TRONC = 0.6;
+const transfertJuco = t => !!(MES_SPECS.size && t.juco && t.etu_gen && !domaine(t));
+const SCIENCES = ["physique", "maths", "inge", "chimie", "info"];
 const prixTot = t => (t.prix && t.prix.tot != null) ? t.prix.tot : null;
 // budget du profil : filtre actif par défaut, avec une marge (fac accessible avec une petite bourse)
 const MARGE = 1.25;
@@ -1107,7 +1113,7 @@ function filtrer(avecZone = true) {
     if (S.note !== "") { const g = gNote(t); if (g == null || g < +S.note) return false; }
     if (S.niveaux.size && MON_SCORE != null) { const n = niveau(t); if (!n || !S.niveaux.has(n.k)) return false; }
     if (S.dansBudget && MON_BUDGET != null) { const p = prixTot(t); if (p == null || p > plafond()) return false; }
-    if (S.domaine && MES_SPECS.size && !domaine(t)) return false;
+    if (S.domaine && MES_SPECS.size && !domaine(t) && !transfertJuco(t)) return false;
     if (avecZone && S.zone && !(t.lat != null && S.zone.contains([t.lat, t.lon]))) return false;
     if (q) {
       const ok = sansAcc(t.name).includes(q) || sansAcc(t.city).includes(q) || sansAcc(t.state) === q
@@ -1136,7 +1142,7 @@ function pertinence(t) {
   const p = prixTot(t);
   if (MON_BUDGET != null && p != null) bu = p <= MON_BUDGET ? 1 : Math.max(0, 1 - (p - MON_BUDGET) / (plafond() - MON_BUDGET));   // 0 à +25 %
   let et = 0.5;
-  if (MES_SPECS.size) { const d = domaine(t); et = d ? d.v : (t.juco && t.etu_gen ? 0.3 : 0); }   // JUCO : tronc commun de transfert
+  if (MES_SPECS.size) { const d = domaine(t); et = d ? d.v : (transfertJuco(t) ? TRONC : 0); }   // JUCO : tronc commun de transfert
   const sc = 30 * pl + 20 * nv + 20 * et + 15 * nt + 15 * bu;
   const tropCher = MON_BUDGET != null && p != null && p > plafond();          // au-delà de la marge : score divisé par deux
   return Math.round(sc / (t.empty ? 2 : 1) / (tropCher ? 2 : 1));
@@ -1169,6 +1175,7 @@ function badges(t, q) {
   if (MES_SPECS.size) {
     const d = domaine(t);
     if (d) { const c = t.etu[d.k]; b.push(`<span class="ex-b dom" title="Formation dans ton projet d'études">${esc(SPEC.get(d.k).nom)}${c.includes("+") ? " · " + esc(REF[d.k]) : ""}</span>`); }
+    else if (transfertJuco(t)) b.push(`<span class="ex-b dom" title="Tronc commun de transfert : cours de base ici, puis 3e année de bachelor dans une fac de 4 ans. Vérifie dans le catalogue les cours dont ton projet a besoin.">Transfert · tronc commun</span>`);
     else b.push(`<span class="ex-b hors">Pas ton domaine</span>`);
   }
   const g = noteGlobale(t); if (g) b.push(`<span class="ex-b note"${g.partiel ? ' title="Note partielle : peu d\'axes renseignés"' : ""}>Note ${virg(g.n)}${g.partiel ? "·" : ""}</span>`);
@@ -1355,10 +1362,13 @@ function blocEtudes(t) {
     // le projet : spécialités visées présentes ; celles qu'on a cochées une à une et qui manquent
     const oui = [...MES_SPECS].filter(k => etu[k]).sort((a, b) => valeurSpec(t, b) - valeurSpec(t, a));
     h.push(`<p class="fi-titre">Ton projet d'études</p>`);
-    h.push(oui.length ? oui.map(ligne).join("") : `<p class="non">Aucune formation de ton projet ici.</p>`);
+    h.push(oui.length ? oui.map(ligne).join("")
+      : transfertJuco(t) ? `<p class="ligne"><b>Tronc commun de transfert</b><span>associate (Associate of Science / Arts) : les cours de base ici, puis entrée en 3e année de bachelor dans ton domaine</span></p>`
+      : `<p class="non">Aucune formation de ton projet ici.</p>`);
     const manque = MES_ETUDES.filter(k => SPEC.has(k) && !etu[k]).map(k => SPEC.get(k).nom);
     if (oui.length && manque.length) h.push(`<p class="non">Pas de : ${esc(manque.join(", "))}.</p>`);
     if (t.juco) h.push(`<p class="note">Cursus de 2 ans : on y prépare un associate, puis on transfère vers une fac de 4 ans pour le bachelor${t.etu_gen ? " (tronc commun de transfert proposé)" : ""}.</p>`);
+    if (t.juco && SCIENCES.some(k => MES_SPECS.has(k))) h.push(`<p class="note"><b>À vérifier dans le catalogue</b> pour entrer en 3e année de sciences : Calculus I, II et III (et si possible équations différentielles), et la physique fondée sur le calcul (« University » ou « Engineering Physics », pas « College Physics »). Toutes les JUCO ne proposent pas tout.</p>`);
     if (MES_SPECS.has("bio") || MES_SPECS.has("sante_autre")) h.push(`<p class="note">Médecine : aux USA, ce n'est pas un bachelor. On fait un « pre-med » (souvent en biologie), puis la medical school après.</p>`);
     if (MES_SPECS.has("entrainement") && etu.entrainement) h.push(`<p class="note">Entraînement sportif : depuis 2022, le diplôme qui mène au métier (CAATE) se fait en master.</p>`);
     if (FRANCE) {
