@@ -278,6 +278,11 @@ button{cursor:pointer}
 .fl-seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel2);border-radius:12px;padding:3px}
 .fl-seg button{height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:600}
 .fl-seg button[aria-pressed="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 2px #0002}
+.fl-seg.q4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fl-seg.q4 button{height:34px;font-size:13px}
+#fl-poids{display:flex;flex-direction:column;gap:10px}
+.fl-crit{display:flex;flex-direction:column;gap:4px}
+.fl-crit>span{font-size:13px;font-weight:600}
 .fl-case{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--panel2);cursor:pointer}
 .fl-case input{width:22px;height:22px;accent-color:var(--accent);flex-shrink:0}
 .fl-case.off{opacity:.5}
@@ -591,6 +596,11 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <p class="fl-aide">Choisis un domaine entier ou ouvre-le pour préciser. Gardé dans ton compte, comme ta moyenne. <a href="aide.html#ponderation" style="color:var(--accent)">Comment le tri Recommandé l'utilise</a></p>
       <label class="fl-case"><span>Poursuivre mes études en France après</span><input type="checkbox" id="fl-france"></label>
       <label class="fl-case" id="fl-domaine-case"><span>Seulement si mon domaine est enseigné</span><input type="checkbox" id="fl-domaine"></label>
+    </fieldset>
+    <fieldset class="fl-bloc"><legend>Ce qui compte pour moi</legend>
+      <div id="fl-poids"></div>
+      <p class="fl-aide" id="fl-poids-vide" hidden>Tout est sur Ignorer : le tri Recommandé ne peut plus rien classer.</p>
+      <p class="fl-aide">Règle le tri Recommandé et le score de Pertinence. Gardé dans ton compte. <button type="button" class="ex-lien" id="fl-poids-def" style="min-height:0;padding:0;font-size:12px;color:var(--accent)" hidden>Revenir au réglage par défaut</button> <a href="aide.html#ponderation" style="color:var(--accent)">Détail du calcul</a></p>
     </fieldset>
     <fieldset class="fl-bloc"><legend>Niveau visé</legend>
       <div class="fl-puces" id="fl-niveaux">
@@ -1083,6 +1093,13 @@ const plafond = () => MON_BUDGET * MARGE;
 let MON_SCORE = lireScore((META.profil || {}).score), MON_BUDGET = lireBudget((META.profil || {}).budget);
 let MES_ETUDES = ((META.profil || {}).etudes || []).filter(k => SPEC.has(k) || BLOC_NOM.has(k));
 let MES_SPECS = specsVisees(MES_ETUDES), FRANCE = !!(META.profil || {}).france;
+// « Ce qui compte pour moi » : chaque personne règle le poids des critères de Recommandé
+//   0 ignorer · 1 un peu · 2 normal · 3 beaucoup ; ramenés sur 100 dans pertinence()
+const CRITERES = [["places", "Places 2027"], ["niveau", "Niveau golf (ma moyenne)"], ["etudes", "Mon domaine d'études"], ["note", "Note de la fac"], ["budget", "Budget"]];
+const NIV_POIDS = [[0, "Ignorer"], [1, "Un peu"], [2, "Normal"], [3, "Beaucoup"]];
+const POIDS_DEF = { places: 3, niveau: 2, etudes: 2, note: 2, budget: 2 };
+const lirePoids = p => { const r = { ...POIDS_DEF }; if (p) for (const k in r) if ([0, 1, 2, 3].includes(p[k])) r[k] = p[k]; return r; };
+let MES_POIDS = lirePoids((META.profil || {}).poids);
 const SEL = new Set((META.selection || []).filter(n => DATA.some(t => t.name === n)));
 const DEF = () => ({ q: "", divs: new Set(DIVK), note: "", st: "", places: false, fr: false, intl: false, indoor: false,
   proche: false, niveaux: new Set(), dansBudget: true, domaine: false, sel: false, zone: null, tri: "reco" });
@@ -1125,7 +1142,7 @@ function filtrer(avecZone = true) {
 }
 const ORDRE_NIV = { portee: 0, niveau: 1, ambitieux: 2 };
 // « Recommandé » : un score 0-100 qui mélange les critères, pour ne pas classer sur les seules places
-//   places 30 · niveau 20 · études 20 · note de la fac 15 · budget 15 (PLAN, phase 5) ; roster pas lu = moitié du score
+//   poids réglés par chacun dans Mon profil (MES_POIDS) ; par défaut places 3 · les autres 2 ; roster pas lu = moitié du score
 //   critère sans donnée du profil (moyenne, budget, projet d'études) : compté pour moitié
 function pertinence(t) {
   const pl = Math.sqrt(Math.min(t.seniors || 0, 12) / 12);
@@ -1143,8 +1160,11 @@ function pertinence(t) {
   if (MON_BUDGET != null && p != null) bu = p <= MON_BUDGET ? 1 : Math.max(0, 1 - (p - MON_BUDGET) / (plafond() - MON_BUDGET));   // 0 à +25 %
   let et = 0.5;
   if (MES_SPECS.size) { const d = domaine(t); et = d ? d.v : (transfertJuco(t) ? TRONC : 0); }   // JUCO : tronc commun de transfert
-  const sc = 30 * pl + 20 * nv + 20 * et + 15 * nt + 15 * bu;
-  const tropCher = MON_BUDGET != null && p != null && p > plafond();          // au-delà de la marge : score divisé par deux
+  const v = { places: pl, niveau: nv, etudes: et, note: nt, budget: bu };
+  let tot = 0, s = 0;
+  for (const [k] of CRITERES) { tot += MES_POIDS[k]; s += MES_POIDS[k] * v[k]; }
+  const sc = tot ? 100 * s / tot : 0;
+  const tropCher = MES_POIDS.budget > 0 && MON_BUDGET != null && p != null && p > plafond();   // au-delà de la marge : score divisé par deux
   return Math.round(sc / (t.empty ? 2 : 1) / (tropCher ? 2 : 1));
 }
 function trier(r) {
@@ -1202,7 +1222,7 @@ function carteFac(t, q) {
   <div class="ex-haut"><div><button type="button" class="ex-nom" data-ouvrir>${esc(t.name)}</button><div class="ex-sous">${sousTitre(t)}</div></div>
   <div class="ex-places${t.seniors ? "" : " zero"}"><b>${vide ? "—" : t.seniors || 0}</b><small>places 2027</small></div>
   <button type="button" class="ex-etoile" data-etoile aria-pressed="${dans}" aria-label="${dans ? "Retirer" : "Ajouter"} ${esc(t.name)} ${dans ? "de" : "à"} ma sélection">${ETOILE}</button></div>
-  <div class="ex-badges">${S.tri === "reco" ? `<span class="ex-b ex-reco" title="Places, niveau, études, note de la fac et budget réunis">Pertinence ${pertinence(t)}</span>` : ""}${badges(t, q)}</div></article>`;
+  <div class="ex-badges">${S.tri === "reco" ? `<span class="ex-b ex-reco" title="Places, niveau, études, note de la fac et budget, pondérés selon ce qui compte pour toi (Mon profil)">Pertinence ${pertinence(t)}</span>` : ""}${badges(t, q)}</div></article>`;
 }
 
 // ------------------------------------------------------------ rendu
@@ -1503,6 +1523,7 @@ function remplirPanneau() {
   $("fl-budget").value = (META.profil || {}).budget || "";
   $("fl-france").checked = FRANCE;
   dessinerEtudes();
+  dessinerPoids();
   majPanneau();
 }
 function majPanneau() {
@@ -1525,6 +1546,17 @@ function dessinerEtudes() {
       <div class="fl-puces"><button type="button" data-bloc="${b}" aria-pressed="${tout}">Tout le domaine</button>${l.map(([k, s]) => `<button type="button" data-spec="${k}" aria-pressed="${MES_SPECS.has(k)}">${esc(s)}</button>`).join("")}</div></details>`;
   }).join("");
 }
+function dessinerPoids() {
+  $("fl-poids").innerHTML = CRITERES.map(([k, nom]) => `<div class="fl-crit"><span>${esc(nom)}</span><div class="fl-seg q4">${NIV_POIDS.map(([v, l]) =>
+    `<button type="button" data-crit="${k}" data-poids="${v}" aria-pressed="${MES_POIDS[k] === v}">${l}</button>`).join("")}</div></div>`).join("");
+  const def = CRITERES.every(([k]) => MES_POIDS[k] === POIDS_DEF[k]);
+  $("fl-poids-def").hidden = def;
+  $("fl-poids-vide").hidden = CRITERES.some(([k]) => MES_POIDS[k] > 0);
+}
+function choisirPoids(k, v) {
+  MES_POIDS = { ...MES_POIDS, [k]: v };
+  enregistrerProfil(); dessinerPoids(); renderBientot();
+}
 function choisirEtude(b) {
   const bloc = b.dataset.bloc, spec = b.dataset.spec;
   let l = MES_ETUDES.slice();
@@ -1539,7 +1571,7 @@ function choisirEtude(b) {
   if (FAC != null) dessinerFiche(PAR_NOM.get(FAC));
 }
 function enregistrerProfil() {
-  META.profil = { score: $("fl-score").value.trim(), budget: $("fl-budget").value.trim(), etudes: MES_ETUDES, france: FRANCE };
+  META.profil = { score: $("fl-score").value.trim(), budget: $("fl-budget").value.trim(), etudes: MES_ETUDES, france: FRANCE, poids: MES_POIDS };
   garderMeta({ profil: META.profil });
 }
 function ouvrirFiltres(profil) {
@@ -1621,6 +1653,8 @@ $("fl-dansbudget").addEventListener("change", e => { S.dansBudget = e.target.che
 $("fl-domaine").addEventListener("change", e => { S.domaine = e.target.checked; renderBientot(); });
 $("fl-france").addEventListener("change", e => { FRANCE = e.target.checked; enregistrerProfil(); if (FAC != null) dessinerFiche(PAR_NOM.get(FAC)); });
 $("fl-etudes").addEventListener("click", e => { const b = e.target.closest("button[data-bloc], button[data-spec]"); if (b) choisirEtude(b); });
+$("fl-poids").addEventListener("click", e => { const b = e.target.closest("button[data-crit]"); if (b) choisirPoids(b.dataset.crit, +b.dataset.poids); });
+$("fl-poids-def").addEventListener("click", () => { MES_POIDS = { ...POIDS_DEF }; enregistrerProfil(); dessinerPoids(); renderBientot(); });
 for (const [id, k] of [["fl-places", "places"], ["fl-fr", "fr"], ["fl-intl", "intl"], ["fl-indoor", "indoor"], ["fl-proche", "proche"]])
   $(id).addEventListener("change", e => { S[k] = e.target.checked; renderBientot(); });
 $("fl-effacer").addEventListener("click", () => { const keep = { tri: S.tri, q: S.q, divs: S.divs, sel: S.sel, zone: S.zone }; S = Object.assign(DEF(), keep, { dansBudget: false }); majPanneau(); renderBientot(); });

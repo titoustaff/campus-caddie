@@ -318,15 +318,16 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
 
 <h2 id="ponderation">Les tris et la pondération de Recommandé</h2>
 <p>Le tri <b>Recommandé</b> (par défaut) classe les facs selon un score de <b>Pertinence sur 100</b>, affiché sur chaque carte. Il additionne cinq critères, chacun noté de 0 à 1 puis multiplié par son poids.</p>
+<p><b>Les poids, c'est toi qui les règles</b> dans Mon profil, rubrique <b>« Ce qui compte pour moi »</b> : pour chaque critère, Ignorer (0), Un peu (1), Normal (2) ou Beaucoup (3). Le total est ramené sur 100. Par défaut : Places sur Beaucoup, les quatre autres sur Normal, soit environ 27 · 18 · 18 · 18 · 18 (colonne « Poids » ci-dessous). Exemple : si tu mets Budget sur Beaucoup et Places sur Un peu, une fac pas chère passe devant une fac qui a beaucoup de places.</p>
 <div class="tab"><table>
-<tr><th>Critère</th><th>Poids</th><th>Comment il est noté (0 à 1)</th><th>Sans l'information</th></tr>
-<tr><td>Places 2027</td><td class="n">30</td><td>Racine carrée du nombre de départs, plafonné à 12 : 1 place = 0,29 ; 3 = 0,5 ; 6 = 0,71 ; 12 et plus = 1</td><td>—</td></tr>
-<tr><td>Niveau</td><td class="n">20</td><td>À ta portée 1 ; Au niveau 0,85 ; Ambitieux 0,3. Équipe plus faible que toi de plus de 3 coups : − 0,12 par coup au-delà, minimum 0,3 (moins d'intérêt sportif)</td><td>0,5 (pas de moyenne)</td></tr>
-<tr><td>Études</td><td class="n">20</td><td>La meilleure spécialité de ton projet présente dans la fac (détail ci-dessous) ; aucune : 0</td><td>0,5 (pas de projet)</td></tr>
-<tr><td>Note de la fac</td><td class="n">15</td><td>(note globale − 1) / 4 ; note partielle × 0,8</td><td>0,4</td></tr>
-<tr><td>Budget</td><td class="n">15</td><td>1 sous ton budget ; de 0 à 25 % au-dessus : descend jusqu'à 0 (1 − dépassement / (25 % du budget)) ; plus de 25 % au-dessus : 0 <b>et score total divisé par deux</b></td><td>0,5 (pas de budget ou prix inconnu)</td></tr>
+<tr><th>Critère</th><th>Poids par défaut</th><th>Comment il est noté (0 à 1)</th><th>Sans l'information</th></tr>
+<tr><td>Places 2027</td><td class="n">27</td><td>Racine carrée du nombre de départs, plafonné à 12 : 1 place = 0,29 ; 3 = 0,5 ; 6 = 0,71 ; 12 et plus = 1</td><td>—</td></tr>
+<tr><td>Niveau</td><td class="n">18</td><td>À ta portée 1 ; Au niveau 0,85 ; Ambitieux 0,3. Équipe plus faible que toi de plus de 3 coups : − 0,12 par coup au-delà, minimum 0,3 (moins d'intérêt sportif)</td><td>0,5 (pas de moyenne)</td></tr>
+<tr><td>Études</td><td class="n">18</td><td>La meilleure spécialité de ton projet présente dans la fac (détail ci-dessous) ; aucune : 0</td><td>0,5 (pas de projet)</td></tr>
+<tr><td>Note de la fac</td><td class="n">18</td><td>(note globale − 1) / 4 ; note partielle × 0,8</td><td>0,4</td></tr>
+<tr><td>Budget</td><td class="n">18</td><td>1 sous ton budget ; de 0 à 25 % au-dessus : descend jusqu'à 0 (1 − dépassement / (25 % du budget)) ; plus de 25 % au-dessus : 0 <b>et score total divisé par deux</b></td><td>0,5 (pas de budget ou prix inconnu)</td></tr>
 </table></div>
-<p>Un roster pas encore lu divise le score par deux ; un prix à plus de 25 % au-dessus de ton budget aussi. À égalité, la fac qui a le plus de places passe devant.</p>
+<p>Un roster pas encore lu divise le score par deux ; un prix à plus de 25 % au-dessus de ton budget aussi (sauf si Budget est sur Ignorer). À égalité, la fac qui a le plus de places passe devant.</p>
 <p><b>Le critère études, spécialité par spécialité :</b></p>
 <div class="tab"><table>
 <tr><th>La fac propose</th><th>Valeur</th></tr>
