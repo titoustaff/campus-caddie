@@ -447,7 +447,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     $("vue").innerHTML = entete() + `
     <section class="carte tete"><a href="#" class="aide">← toutes les facs</a>
       <div class="rangee" style="justify-content:space-between"><div><h2>${esc(f.id)}</h2><div class="mot">${esc([f.division, f.ville, "vague " + f.vague + (f.rang ? " (n°" + f.rang + ")" : ""), f.lots.length ? "lot " + f.lots.join(", ") : ""].filter(Boolean).join(" · "))}</div></div>
-        <a class="btn" href="explorer.html#fac=${encodeURIComponent(f.id)}">Fiche de la fac</a></div>
+        <a class="btn" href="explorer.html#fac=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Fiche de la fac ↗</a></div>
       <div class="grille"><div class="ch"><span>Coût / an</span><b>${fmt(f.cout)}</b></div><div class="ch"><span>Moy. équipe</span><b>${virg(f.t.team_avg)}</b></div>
         <div class="ch"><span>Statut</span><b><span class="st st-${f.statut}">${STATUTS[f.statut]}</span></b></div>
         <div class="ch"><span>Prochaine relance</span><b class="${enRetard(f) ? "retard" : ""}">${s.relance ? jour(s.relance) : "—"}</b></div></div></section>
