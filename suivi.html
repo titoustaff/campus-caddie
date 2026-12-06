@@ -377,7 +377,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <td class="fac"><b>${esc(f.id)}</b><small>${esc(f.ville)}${autres.length ? ` · aussi lot ${esc(autres.join(", "))}` : ""}</small></td>
       <td>${esc(f.division)}</td><td class="n">${fmt(f.cout)}</td><td class="n cache-m">${virg(f.t.team_avg)}</td><td class="cache-m">${esc(f.t.coach)}</td>
       <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span></td>
-      <td>${f.s.date_envoi ? jour(f.s.date_envoi) : '<span class="mot">—</span>'}</td>
+      <td>${f.s.date_envoi ? jour(f.s.date_envoi) : f.s.message ? '<span class="mot">✎ brouillon prêt</span>' : '<span class="mot">—</span>'}</td>
       <td class="${enRetard(f) ? "retard" : ""}">${f.s.relance ? jour(f.s.relance) : '<span class="mot">—</span>'}</td></tr>`;
   }
   function accueil() {
@@ -454,7 +454,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     <div class="deux"><div class="col">
       <section class="carte"><div class="etape${s.date_envoi ? " fait" : ""}"><span class="num">1</span>Le message${s.date_envoi ? ` <span class="fait-le">· envoyé le ${jour(s.date_envoi)}</span>` : ""}</div>
         <label class="f">Objet<input id="m-objet" value="${esc(objet)}"></label>
-        <label class="f">Message${!s.message && corps ? ' <span class="aide">pré-rempli depuis le modèle : remplacer [ACCROCHE…] par 1 ou 2 phrases propres à la fac</span>' : !corps ? ' <span class="aide">pas encore de modèle : le créer sur la page Suivi (bloc « Modèle d’e-mail »)</span>' : ""}<textarea id="m-corps">${esc(corps)}</textarea></label>
+        <label class="f">Message${s.message && !s.date_envoi && s.maj_par === "brouillon proposé" ? ' <span class="aide"><b>brouillon proposé</b> : à relire et adapter, ou à remplacer par ton propre message, puis « Enregistrer le brouillon »</span>' : !s.message && corps ? ' <span class="aide">pré-rempli depuis le modèle : remplacer [ACCROCHE…] par 1 ou 2 phrases propres à la fac</span>' : !corps ? ' <span class="aide">pas encore de modèle : le créer sur la page Suivi (bloc « Modèle d’e-mail »)</span>' : ""}<textarea id="m-corps">${esc(corps)}</textarea></label>
         <div class="rangee"><button class="btn" id="copier">Copier le message</button>
           ${mail ? `<a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Ouvrir dans la messagerie</a>` : ""}
           <button class="btn" id="brouillon">Enregistrer le brouillon</button>
