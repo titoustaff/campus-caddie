@@ -392,12 +392,12 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <section class="carte"><h2>Où on en est <small>${tout.length} facs ciblées</small></h2>
         <div class="compteurs">${Object.entries(STATUTS).map(([k, n]) => `<button class="cpt" data-filtre="${k}" aria-pressed="${FILTRE === k}"><span>${n}</span><b>${cpt[k]}</b></button>`).join("")}
           <button class="cpt alerte" data-filtre="retard" aria-pressed="${FILTRE === "retard"}"><span>À relancer aujourd'hui</span><b>${tout.filter(enRetard).length}</b></button></div>
+        ${!(MODELE && MODELE.corps) ? `<p class="aide">Pas encore de modèle d'e-mail pour ce compte : <a href="#" id="voir-modele">le créer</a> (en bas de page). Il pré-remplit le message de chaque fac.</p>` : ""}
         ${FILTRE ? `<p class="aide">Filtre : <b>${FILTRE === "retard" ? "à relancer" : STATUTS[FILTRE]}</b> · <a href="#" data-filtre="">tout afficher</a></p>` : ""}</section>
       ${offres.length ? `<section class="carte"><h2>Offres reçues <small>triées par reste à charge</small></h2><div class="tab"><table>
         <tr><th>Fac</th><th class="n">Coût / an</th><th class="n">Bourse sportive</th><th class="n">Aide académique</th><th class="n">Autre</th><th class="n">Reste à charge</th><th>Reçue le</th></tr>
         ${offres.map(f => `<tr class="clic" data-id="${esc(f.id)}"><td class="fac"><b>${esc(f.id)}</b><small>${esc(f.division)}</small></td><td class="n">${fmt(f.cout)}</td><td class="n">${fmt(f.s.offre_sport)}</td><td class="n">${fmt(f.s.offre_aca)}</td><td class="n">${fmt(f.s.offre_autre)}</td><td class="n"><b>${fmt(reste(f))}</b></td><td>${jour(f.s.date_offre)}</td></tr>`).join("")}
         </table></div></section>` : ""}
-      ${blocModele()}
       <div class="filtres"><input type="search" id="q" placeholder="Rechercher une fac, un coach, un État…" value="${esc(q)}">
         <select id="f-div"><option value="">Toutes les divisions</option>${divs.map(d => `<option${d === div ? " selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
       ${LOTS.map(([k, titre, sous]) => {
@@ -406,14 +406,15 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         return `<details class="carte lot" open><summary><h2>${esc(titre)} <small>${fs.length}${fs.length !== du.length ? " sur " + du.length : ""} fac${du.length > 1 ? "s" : ""} · ${env} contactée${env > 1 ? "s" : ""} · ${esc(sous)}</small></h2></summary>
           <div class="tab"><table><thead><tr><th>Vague</th><th>Fac</th><th>Div.</th><th class="n">Coût</th><th class="n cache-m">Moy.</th><th class="cache-m">Coach</th><th>Statut</th><th>Envoyé le</th><th>Relance</th></tr></thead>
           <tbody>${fs.map(f => ligne(f, k)).join("") || '<tr><td colspan="9" class="mot">Aucune fac avec ces filtres.</td></tr>'}</tbody></table></div></details>`;
-      }).join("")}`;
+      }).join("")}
+      ${blocModele()}`;
     const qi = $("q"); qi.addEventListener("input", () => { const p = qi.selectionStart; accueil(); $("q").focus(); $("q").setSelectionRange(p, p); });
     $("f-div").addEventListener("change", accueil);
   }
   function blocModele() {
     const m = MODELE || {}, d = m.demandes || {};
     const vide = !m.corps;
-    return `<details class="carte"${vide ? " open" : ""}><summary style="cursor:pointer"><h2 style="display:inline-flex">Modèle d'e-mail <small>${vide ? "à créer : il pré-remplit le message de chaque fac" : "pré-remplit le message de chaque fac"}</small></h2></summary>
+    return `<details class="carte" id="bloc-modele"><summary style="cursor:pointer"><h2 style="display:inline-flex">Modèle d'e-mail <small>${vide ? "à créer : il pré-remplit le message de chaque fac" : "pré-remplit le message de chaque fac"}</small></h2></summary>
       <p class="aide">[NOM DU COACH] et [DEMANDE selon le lot] sont remplacés automatiquement sur la page de chaque fac. ${esc(m.aide || "")}</p>
       ${ADMIN ? `<div class="rangee"><button class="btn" id="mod-ref">Charger le modèle de référence</button><span class="aide">(celui de MD_DOC, sans adresse ni téléphone)</span></div>` : ""}
       <label class="f">Objet<input id="mod-objet" value="${esc(m.objet)}"></label>
@@ -524,6 +525,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const montre = (el, txt) => { const x = $(el); if (x) x.textContent = txt; };
     try {
       if (t.id === "exporter") return exporter();
+      if (t.id === "voir-modele") { e.preventDefault(); const b = $("bloc-modele"); b.open = true; b.scrollIntoView({ behavior: "smooth" }); return; }
       if (t.id === "mod-ref") {
         const r = ok(await sb.from("modele_reference").select("*").maybeSingle());
         if (!r) return alert("Pas de modèle de référence dans la base (il est envoyé par pousser.py).");
