@@ -257,6 +257,56 @@ button{cursor:pointer}
 .fi-contact .averif{font-size:11px;font-weight:700;color:#9E1F24;background:#9E1F2414;border-radius:999px;padding:2px 8px;margin-left:6px}
 .fi-detail{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
 .fi-detail .dbox,.fi-detail>div{max-width:none}
+/* fiche détaillée (ficheDetaillee, explorer.js) */
+.fi-detail.fd{border-top:0;padding-top:0;display:flex;flex-direction:column;gap:16px;container-type:inline-size}
+.fd-resume{margin:0;font-size:14px}
+.fd-grille{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.fd-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.fd-sec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fd-sec h3{font:600 16px/1.2 "Space Grotesk",sans-serif;margin:0;display:flex;align-items:center;gap:8px}
+.fd-sec h3 small{margin-left:auto;font:500 12px "Inter",sans-serif;color:var(--muted);text-align:right}
+.fd-ic{width:28px;height:28px;flex:none;border-radius:9px;background:var(--panel2);display:grid;place-items:center;font-size:14px}
+.fd-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:2px 12px;font-size:14px;padding:8px 0;border-top:1px solid var(--panel2)}
+.fd-sec h3+.fd-kv{border-top:0}
+.fd-kv>span{color:var(--muted);font-weight:600;font-size:13px}
+.fd-kv>b{font-weight:500;overflow-wrap:anywhere}
+.fd-kv>small{grid-column:2;color:var(--muted);font-size:12px}
+.fd-past{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;vertical-align:1px;color:var(--h5);background:color-mix(in srgb,var(--h5) 14%,transparent)}
+.fd-past.ok{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.fd-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fd-tot span{font-size:13px;color:var(--muted);font-weight:600}
+.fd-tot b{font:700 28px "Space Grotesk",sans-serif;color:var(--accent);white-space:nowrap}
+.fd-barres{height:10px;border-radius:999px;overflow:hidden;display:flex}
+.fd-leg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;font-size:13px;align-items:center}
+.fd-leg i{width:10px;height:10px;border-radius:3px;display:block}.fd-leg b{text-align:right;white-space:nowrap}
+.fd-ecart{margin:0;font-size:13px;font-weight:600;color:var(--h5)}.fd-ecart.ok{color:var(--accent)}
+.fd-encart{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:12px;padding:10px 12px;font-size:13px}
+.fd-encart b{color:var(--accent)}
+.fd details{border-top:1px solid var(--panel2);padding-top:10px;font-size:13px}
+.fd-sec>details:first-child{border-top:0;padding-top:0}
+.fd summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--accent)}
+.fd details[open] summary{margin-bottom:8px}
+.fd details ul{margin:6px 0 0;padding-left:18px}
+.fd a{color:var(--accent);font-weight:600;overflow-wrap:anywhere}
+.fd .faint{color:var(--muted)}
+.fd p{margin:0}
+.fd-etudes{border:0;padding:0}
+.fd-defile{overflow-x:auto}
+.fd-tab{width:100%;border-collapse:collapse;font-size:13px}
+.fd-tab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+.fd-tab td{padding:8px;border-bottom:1px solid var(--panel2);vertical-align:top}
+.fd-tab .n{text-align:right;font-variant-numeric:tabular-nums}
+.fd-tab td.ville{color:var(--muted)}
+.fd-tab tr.moi td{background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700;color:var(--accent)}
+.fd-tab tr.part td{background:color-mix(in srgb,var(--h5) 6%,transparent)}
+.fd-an{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:var(--panel2)}
+.fd-pied{font-size:12px;color:var(--muted)}
+.fd-preuve{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-top:1px solid var(--panel2)}
+.fd-srcs{margin-top:8px!important}
+.fd .fi-contact{border:1px solid var(--line);background:var(--panel)}
+@container (max-width:880px){.fd-grille{grid-template-columns:1fr}}
+@container (min-width:560px){.fd-kv{grid-template-columns:150px minmax(0,1fr)}}
+@container (max-width:420px){.fd-kv{grid-template-columns:1fr}.fd-kv>small{grid-column:1}}
 #fi-detail[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 .fi-plus{align-self:flex-start}
 
@@ -1125,7 +1175,7 @@ const SEL = new Set((META.selection || []).filter(n => DATA.some(t => t.name ===
 const DEF = () => ({ q: "", divs: new Set(DIVK), note: "", st: "", places: false, fr: false, intl: false, indoor: false,
   proche: false, niveaux: new Set(), dansBudget: true, domaine: false, sel: false, zone: null, tri: "reco" });
 let S = DEF(), LIM = 40, FAC = null, TOUT_EFFECTIF = false;
-let DETAIL = META.fiche === "detail";      // fiche détaillée (celle de la page Programmes) : choix gardé dans le compte
+let DETAIL = META.fiche === "detail";      // fiche détaillée (ficheDetaillee) : choix gardé dans le compte
 const PAR_NOM = new Map(DATA.map(t => [t.name, t]));
 
 let attenteMeta = null;
@@ -1443,6 +1493,103 @@ function blocJoueurs(t) {
     ${reste > 0 || TOUT_EFFECTIF ? `<button type="button" id="fi-effectif">${TOUT_EFFECTIF ? "Revenir aux départs" : `Voir l'effectif complet (${js.length})`}</button>` : ""}</div>
     <p class="fi-avert">Moyenne de score de la saison passée, quand l'université la publie.</p>`;
 }
+// ------------------------------------------------------------ fiche détaillée (style Campus Caddie, maquette validée le 06/12/2026)
+// Remplace l'ancienne fiche de la page Programmes (CCFICHE.blocFac) : mêmes données, rangées en sections.
+const fdLien = u => { const c = String(u).replace(/^https?:\/\/(www\.)?/, ""); return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(c.length > 58 ? c.slice(0, 58) + "…" : c)} ↗</a>`; };
+const fdKv = (lab, val, sous) => val ? `<div class="fd-kv"><span>${lab}</span><b>${val}</b>${sous ? `<small>${sous}</small>` : ""}</div>` : "";
+const fdPast = (txt, ok) => `<span class="fd-past${ok ? " ok" : ""}">${txt}</span>`;
+const fdSec = (ic, titre, corps, aside) => corps ? `<section class="fd-sec"><h3><span class="fd-ic" aria-hidden="true">${ic}</span>${titre}${aside ? `<small>${aside}</small>` : ""}</h3>${corps}</section>` : "";
+function fdGolf(t) {
+  const n = niveau(t), r = rangJoueur(t, MON_SCORE);
+  const place = MON_SCORE == null ? `<span class="faint">indique ta moyenne dans Mon profil</span>`
+    : n ? `${esc(NIV_TXT[n.k])} · ${esc(n.txt)}` : `<span class="faint">pas assez de moyennes publiées</span>`;
+  const placeSous = MON_SCORE == null ? "" : r ? `avec ${virg(MON_SCORE)} de moyenne, parmi les joueurs qui restent (${r.n} moyennes publiées)`
+    : t.juco ? "en JUCO, comparaison avec la moyenne de l'équipe" : "";
+  const parcours = t.course ? esc(t.course) + (t.onsite === 1 ? " " + fdPast("sur le campus", true) : t.course_km != null ? ` · ${virg(t.course_km, 0)} km` : "")
+    : `<span class="faint">non identifié</span> ${fdPast("à confirmer")}`;
+  const indoor = t.indoor_oui === true ? "Oui" : t.indoor_oui === false ? "Non" + (t.besoin_indoor >= 0.5 ? " " + fdPast("hiver long") : t.besoin_indoor > 0.2 ? " " + fdPast("quelques semaines sans golf l'hiver") : "") : `<span class="faint">non documenté</span>`;
+  const fr = (t.french_names || []).length ? ` · 🇫🇷 ${esc(t.french_names.join(", "))}` : "";
+  return fdKv("Ta place", place, placeSous)
+    + fdKv("Niveau de l'équipe", t.team_avg != null ? `${virg(t.team_avg)} de moyenne${t.njcaa_rank ? ` · n°${t.njcaa_rank} NJCAA` : ""}` : "", "saison 2025-26, joueurs classés")
+    + fdKv("Parcours", parcours, esc(texteFiche(t.course_note)))
+    + fdKv("Golf couvert", indoor, esc(texteFiche(t.indoor)))
+    + fdKv("Internationaux", t.intl ? `${t.intl} sur ${(t.players || []).length}${fr}` : "");
+}
+function fdCout(t) {
+  const p = t.prix;
+  if (!p) return "";
+  if (p.exclu) return `<p>${esc(p.exclu)}</p>`;
+  if (p.tot == null) return `<p class="faint">Prix non publié par la fac.</p>`;
+  const parts = [["Scolarité et frais", p.scol, "var(--accent)"], [p.log_horscampus ? "Logement (hors campus, estimation)" : "Logement et repas", p.log, "var(--h2)"],
+                 [p.ass_forfait ? "Assurance santé (forfait estimé)" : "Assurance santé", p.ass, "var(--h4)"]].filter(x => x[1]);
+  const ecart = MON_BUDGET != null ? p.tot - MON_BUDGET : null;
+  return `<div class="fd-tot"><span>Total par an, avant bourse${p.src === "estime" ? " · estimation" : ""}</span><b>${fmt(p.tot)} $</b></div>
+    <div class="fd-barres">${parts.map(([, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("")}</div>
+    <div class="fd-leg">${parts.map(([k, v, c]) => `<i style="background:${c}"></i><span>${esc(k)}</span><b>${fmt(v)} $</b>`).join("")}</div>
+    ${ecart != null ? `<p class="fd-ecart${ecart <= 0 ? " ok" : ""}">${ecart <= 0 ? `Dans ton budget (${fmt(-ecart)} $ de marge)` : `${fmt(ecart)} $ au-dessus de ton budget`}</p>` : ""}
+    ${p.auto_cond || p.plein ? `<div class="fd-encart"><b>Réduction automatique</b>${p.auto_cond ? " · " + esc(p.auto_cond) : ""}${p.plein ? `. Sans elle : ${fmt(p.plein)} $ de scolarité.` : ""}</div>` : ""}
+    ${p.auto && !p.plein ? `<div class="fd-encart"><b>Réduction possible</b> · ${fmt(p.auto)} $ de scolarité${p.auto_cond ? " si " + esc(p.auto_cond) : ""}.</div>` : ""}
+    ${p.bourse ? fdKv("Bourses", esc(p.bourse)) : ""}
+    ${p.note || (p.sources || []).length ? `<details><summary>Le calcul et les sources</summary>${p.note ? `<p class="faint">${esc(p.note)}</p>` : ""}
+      ${(p.sources || []).length ? `<ul>${p.sources.map(u => `<li>${fdLien(u)}</li>`).join("")}</ul>` : ""}</details>` : ""}`;
+}
+function fdCadre(t) {
+  let crimes = "";
+  try {
+    const c = JSON.parse(t.cdet || "{}"), ans = Object.keys(c).sort();
+    if (ans.length) crimes = `<details><summary>Faits déclarés sur le campus (rapport Clery)</summary><table class="fd-tab"><tr><th>Année</th><th class="n">Agressions sexuelles</th><th class="n">Violences</th><th class="n">Vols / biens</th></tr>
+      ${ans.map(a => `<tr><td>${a}</td><td class="n">${c[a].sexuels ?? "—"}</td><td class="n">${c[a].violents ?? "—"}</td><td class="n">${c[a].biens ?? "—"}</td></tr>`).join("")}</table></details>`;
+  } catch (e) { /* texte libre ancien : ignoré */ }
+  const pct = x => x != null ? `${Math.round(x * 100)} %` : "";
+  const reussite = t.diplome != null ? `${pct(t.diplome)} diplômés en 6 ans` : "";
+  const reussiteSous = [t.retention != null ? `${pct(t.retention)} restent après la 1re année` : "", t.etrangers != null ? `${pct(t.etrangers)} d'étudiants étrangers` : ""].filter(Boolean).join(" · ");
+  return fdKv("Environnement", esc(texteFiche(t.ambiance)))
+    + fdKv("Police du campus", esc(texteFiche(t.police)))
+    + fdKv("Salle de sport", esc(texteFiche(t.gym)))
+    + fdKv("Réussite des étudiants", reussite, reussiteSous)
+    + crimes;
+}
+function fdEffectif(t) {
+  const js = (t.players || []).map(p => ({ ...p }));
+  if (!js.length) return `<p class="faint">${t.empty ? "Roster pas encore lu pour cette saison." : "Aucun joueur listé."}</p>`;
+  if (MON_SCORE != null) js.push({ name: "Toi", year: "", hometown: "ta moyenne", score: MON_SCORE, moi: true });
+  js.sort((a, b) => (a.score ?? 999) - (b.score ?? 999));
+  const fr = h => /france/i.test(h || "") ? " 🇫🇷" : "";
+  return `<div class="fd-defile"><table class="fd-tab"><tr><th>Joueur</th><th>Année</th><th>Ville</th><th class="n">Moyenne</th></tr>
+    ${js.map(p => `<tr class="${p.moi ? "moi" : p.dep ? "part" : ""}"><td><b>${esc(p.name)}</b>${fr(p.hometown)}${p.dep ? " " + fdPast("part en 2027", true) : ""}</td>
+      <td>${p.year ? `<span class="fd-an">${esc(p.year)}</span>` : ""}</td><td class="ville">${esc(p.hometown)}</td>
+      <td class="n">${p.score != null ? virg(p.score, 2) : '<span class="faint">—</span>'}</td></tr>`).join("")}</table></div>
+    <p class="fd-pied">Trié par moyenne de la saison passée, quand l'université la publie.${t.juco ? " JUCO : cursus de 2 ans, ce sont les 1re année du roster 2025-26 qui partent en 2027." : ""}</p>`;
+}
+function fdSources(t) {
+  const NOMS = { summary: "En bref", ambiance: "Cadre de vie", course_note: "Parcours", gym: "Salle de sport", indoor_golf: "Golf couvert", police: "Police du campus" };
+  const pr = Object.entries(t.preuves || {});
+  if (!pr.length && !(t.sources || []).length) return "";
+  return `<details><summary>Sources et vérifications${pr.length ? ` (${pr.length} affirmation${pr.length > 1 ? "s" : ""} contrôlée${pr.length > 1 ? "s" : ""})` : ""}</summary>
+    ${pr.map(([k, v]) => `<div class="fd-preuve"><p><b>${esc(NOMS[k] || k)}</b>${v.verdict ? " " + fdPast(esc(v.verdict), v.verdict === "confirme") : ""}${v.verifie_le ? ` <small>vérifié le ${esc(v.verifie_le)}</small>` : ""}</p>
+      ${v.note ? `<p class="faint">${esc(v.note)}</p>` : ""}${v.url ? `<p>${fdLien(v.url)}</p>` : ""}</div>`).join("")}
+    ${(t.sources || []).length ? `<p class="fd-srcs">${t.sources.filter(u => /^https?:/.test(u)).map(fdLien).join(" · ")}</p>` : ""}</details>`;
+}
+function ficheDetaillee(t) {
+  if (!t._complet) return "";
+  const g = noteGlobale(t);
+  const annees = ["fr", "so", "jr", "sr"].filter(k => t[k] != null).map(k => `${k.toUpperCase()} ${t[k]}`).join(" · ");
+  const resume = texteFiche(t.summary);
+  const etudes = blocEtudes(t);
+  return `${resume ? `<p class="fd-resume">${esc(resume)}</p>` : ""}
+    <div class="fd-grille"><div class="fd-col">
+      ${fdSec("⛳", "Golf", fdGolf(t))}
+      ${fdSec("$", "Coût pour un étudiant étranger", fdCout(t), t.prix && t.prix.annee ? esc(t.prix.annee) : "")}
+      ${blocContact(t)}
+    </div><div class="fd-col">
+      ${fdSec("★", "Notes de la fac", AXES.map(([k, nom]) => axe(t, k, nom)).join(""), g ? `${virg(g.n)} sur 5${g.partiel ? ", partielle" : ""}` : "sur 5")}
+      ${etudes ? fdSec("🎓", "Études", etudes.replace('<div class="fi-etudes">', '<div class="fi-etudes fd-etudes">')) : ""}
+      ${fdSec("🏡", "Cadre de vie et sécurité", fdCadre(t))}
+    </div></div>
+    ${fdSec("👥", "Effectif", fdEffectif(t), [`${(t.players || []).length} joueurs`, annees, t.empty ? "" : `${t.seniors || 0} départ${(t.seniors || 0) > 1 ? "s" : ""} en 2027`].filter(Boolean).join(" · "))}
+    ${(() => { const s = fdSources(t); return s ? `<section class="fd-sec">${s}</section>` : ""; })()}`;
+}
+
 function dessinerFiche(t) {
   const el = $("ex-fiche");
   const g = noteGlobale(t), n = niveau(t), dans = SEL.has(t.name);
@@ -1471,8 +1618,8 @@ function dessinerFiche(t) {
         <div class="fi-ch"><span>Niveau de l'équipe</span><b>${t.team_avg != null ? virg(t.team_avg) : "—"}</b><small>${n ? `<b style="font:inherit;font-weight:700;color:var(--accent)">${NIV_TXT[n.k]}</b> · ${esc(n.txt)}` : MON_SCORE == null ? "moyenne · indique la tienne" : "moyenne de score"}</small></div>
       </div>
       ${blocFL(t)}
-      ${blocContact(t)}
-      ${DETAIL ? `<div class="fi-detail">${t._complet ? CCFICHE.blocFac(t) : ""}</div>` : `<div class="fi-deux">
+      ${DETAIL ? "" : blocContact(t)}
+      ${DETAIL ? `<div class="fi-detail fd">${ficheDetaillee(t)}</div>` : `<div class="fi-deux">
         <div class="fi-col">
           <div style="display:flex;flex-direction:column;gap:10px"><p class="fi-titre">Notes de la fac${g ? ` <small>· ${virg(g.n)} sur 5${g.partiel ? ", partielle" : ""}</small>` : ""}</p>${AXES.map(([k, nom]) => axe(t, k, nom)).join("")}</div>
           ${blocCout(t)}
@@ -1490,7 +1637,7 @@ function dessinerFiche(t) {
           <p class="fi-avert">Projection, pas certitude : un senior est un départ probable. À confirmer avec le coach.</p>
         </div>
       </div>
-      <button type="button" class="ex-btn fi-plus" data-detail>Voir la fiche détaillée (tout ce que dit la page Programmes)</button>`}
+      <button type="button" class="ex-btn fi-plus" data-detail>Voir la fiche détaillée (golf, coût, études, cadre de vie, effectif complet, sources)</button>`}
     </div>`;
 }
 function ouvrir(nom, depuisLien) {
