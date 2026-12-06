@@ -95,6 +95,12 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--
 .entree .t{font-weight:600}
 .entree p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .suppr{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1rem}
+.versions{border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;display:flex;flex-direction:column;gap:6px}
+.versions table{font-size:.83rem}
+.versions td{padding:.35rem .4rem}
+tr.v-ligne{cursor:pointer}
+tr.v-ligne:hover td{background:var(--panel2)}
+tr.v-cour td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .reste{font-size:1.4rem;font-weight:700}
 .ok{color:var(--accent);font-size:.8rem;font-weight:600}
 .aide{font-size:.8rem;color:var(--muted);margin:0}
@@ -332,6 +338,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
 
   let QUI = ADMIN ? (lire("cc-suivi-qui") || MOI.id) : MOI.id;
   let PERSONNES = [], CIBLES = [], SUIVI = new Map(), MODELE = null, FILTRE = "";
+  let NB_VERSIONS = new Map(), VERS = [], COURANTE = null, MODIFIE = false, TRI_V = "recent";   // versions du message (006_versions.sql)
 
   // ------------------------------------------------------------ données
   async function charger() {
@@ -343,6 +350,9 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     CIBLES = ok(c) || [];
     SUIVI = new Map((ok(s) || []).map(r => [r.fac_id, r]));
     MODELE = ok(m);
+    const v = await sb.from("versions_message").select("fac_id").eq("user_id", QUI);
+    NB_VERSIONS = new Map();
+    (v.error ? [] : v.data || []).forEach(r => NB_VERSIONS.set(r.fac_id, (NB_VERSIONS.get(r.fac_id) || 0) + 1));
   }
   function facs() {
     const ids = new Set([...CIBLES.map(c => c.fac_id), ...SUIVI.keys()]);
@@ -377,7 +387,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <td class="fac"><b>${esc(f.id)}</b><small>${esc(f.ville)}${autres.length ? ` · aussi lot ${esc(autres.join(", "))}` : ""}</small></td>
       <td>${esc(f.division)}</td><td class="n">${fmt(f.cout)}</td><td class="n cache-m">${virg(f.t.team_avg)}</td><td class="cache-m">${esc(f.t.coach)}</td>
       <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span></td>
-      <td>${f.s.date_envoi ? jour(f.s.date_envoi) : f.s.message ? '<span class="mot">✎ brouillon prêt</span>' : '<span class="mot">—</span>'}</td>
+      <td>${f.s.date_envoi ? jour(f.s.date_envoi) : NB_VERSIONS.get(f.id) ? `<span class="mot">✎ ${NB_VERSIONS.get(f.id)} version${NB_VERSIONS.get(f.id) > 1 ? "s" : ""}</span>` : '<span class="mot">—</span>'}</td>
       <td class="${enRetard(f) ? "retard" : ""}">${f.s.relance ? jour(f.s.relance) : '<span class="mot">—</span>'}</td></tr>`;
   }
   function accueil() {
@@ -436,12 +446,46 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     if (lot === "1") txt = txt.replace(/^- SAT: 1040\n/m, "");
     return txt.replace(/\[FAC\]/g, f.id);
   }
+  const auteurV = a => !a ? "?" : a === "brouillon proposé" ? "proposée" : a === MOI.email ? "toi" : a.split("@")[0];
+  const quandV = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  function apercu(c) {          // l'accroche : le premier paragraphe après la formule d'appel
+    const p = String(c || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    const a = (p[0] || "").startsWith("Dear") ? p[1] : p[0];
+    return (a || "").replace(/\s+/g, " ").slice(0, 110) + ((a || "").length > 110 ? "…" : "");
+  }
+  function etatVersion(cour, corps) {
+    if (MODIFIE) return `<b>Texte modifié</b>${cour ? ` à partir de la version ${cour.n}` : ""} : pas encore enregistré.`;
+    if (cour) return `Version <b>${cour.n}</b> affichée · ${esc(auteurV(cour.auteur))} · ${quandV(cour.cree)}${cour.envoyee ? " · <b>envoyée</b>" : ""}`;
+    return corps ? "Pré-rempli depuis le modèle d'e-mail : remplacer [ACCROCHE…] par 1 ou 2 phrases propres à la fac, puis l'enregistrer comme version." : "Pas encore de message : écrire le sien, ou créer un modèle d'e-mail (en bas de la page Suivi).";
+  }
+  function blocVersions(f) {
+    if (!VERS.length) return "";
+    const l = VERS.slice().sort(TRI_V === "auteur" ? (a, b) => auteurV(a.auteur).localeCompare(auteurV(b.auteur)) || b.n - a.n
+      : TRI_V === "ancien" ? (a, b) => a.n - b.n : (a, b) => b.n - a.n);
+    return `<div class="versions"><div class="rangee" style="justify-content:space-between;align-items:center"><b style="font-size:.9rem">Versions du message (${VERS.length})</b>
+        <select id="tri-v" aria-label="Trier les versions"><option value="recent"${TRI_V === "recent" ? " selected" : ""}>Plus récentes d'abord</option><option value="ancien"${TRI_V === "ancien" ? " selected" : ""}>Plus anciennes d'abord</option><option value="auteur"${TRI_V === "auteur" ? " selected" : ""}>Par auteur</option></select></div>
+      <div class="tab"><table><tbody>${l.map(x => `<tr class="v-ligne${x.id === COURANTE ? " v-cour" : ""}" data-version="${x.id}">
+        <td><b>V${x.n}</b></td><td class="mot" style="white-space:nowrap">${esc(auteurV(x.auteur))}<br>${quandV(x.cree)}</td>
+        <td>${x.envoyee ? '<span class="st st-envoye">envoyée</span> ' : ""}${x.origine ? `<span class="mot">depuis V${(VERS.find(y => y.id === x.origine) || {}).n || "?"} · </span>` : ""}${esc(apercu(x.corps))}</td>
+        <td>${x.envoyee ? "" : `<button class="suppr" data-suppr-v="${x.id}" title="Supprimer cette version">×</button>`}</td></tr>`).join("")}</tbody></table></div></div>`;
+  }
+  async function nouvelleVersion(fid) {
+    const r = await sb.from("versions_message").insert({ user_id: QUI, fac_id: fid, objet: $("m-objet").value, corps: $("m-corps").value,
+      auteur: MOI.email || null, origine: COURANTE }).select("id").single();
+    COURANTE = ok(r).id; MODIFIE = false; return COURANTE;
+  }
+
   async function pageFac(id) {
     const f = facs().find(x => x.id === id);
     if (!f) { $("vue").innerHTML = entete() + `<p class="mot">Fac introuvable. <a href="#">Retour</a></p>`; return; }
     const [c, j] = await Promise.all([sb.rpc("contact", { p_id: id }), sb.from("journal_suivi").select("*").eq("user_id", QUI).eq("fac_id", id).order("date", { ascending: false }).order("id", { ascending: false })]);
     const contact = c.error ? null : c.data, jr = ok(j) || [];
-    const s = f.s, objet = s.objet || (MODELE && MODELE.objet) || "", corps = s.message || messageModele(f, contact);
+    const vr = await sb.from("versions_message").select("*").eq("user_id", QUI).eq("fac_id", id).order("cree", { ascending: true });
+    VERS = (vr.error ? [] : vr.data || []).map((x, i) => ({ ...x, n: i + 1 }));
+    if (!VERS.some(x => x.id === COURANTE)) COURANTE = (VERS.find(x => x.envoyee) || VERS[VERS.length - 1] || {}).id ?? null;
+    MODIFIE = false;
+    const cour = VERS.find(x => x.id === COURANTE);
+    const s = f.s, objet = cour ? (cour.objet || "") : (s.objet || (MODELE && MODELE.objet) || ""), corps = cour ? cour.corps : (s.message || messageModele(f, contact));
     const tel = String((contact && contact.tel) || "").replace(/[^\d+]/g, "");
     const mail = contact && contact.email;
     $("vue").innerHTML = entete() + `
@@ -453,14 +497,16 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         <div class="ch"><span>Prochaine relance</span><b class="${enRetard(f) ? "retard" : ""}">${s.relance ? jour(s.relance) : "—"}</b></div></div></section>
     <div class="deux"><div class="col">
       <section class="carte"><div class="etape${s.date_envoi ? " fait" : ""}"><span class="num">1</span>Le message${s.date_envoi ? ` <span class="fait-le">· envoyé le ${jour(s.date_envoi)}</span>` : ""}</div>
+        ${blocVersions(f)}
+        <p class="aide" id="v-etat">${etatVersion(cour, corps)}</p>
         <label class="f">Objet<input id="m-objet" value="${esc(objet)}"></label>
-        <label class="f">Message${s.message && !s.date_envoi && s.maj_par === "brouillon proposé" ? ' <span class="aide"><b>brouillon proposé</b> : à relire et adapter, ou à remplacer par ton propre message, puis « Enregistrer le brouillon »</span>' : !s.message && corps ? ' <span class="aide">pré-rempli depuis le modèle : remplacer [ACCROCHE…] par 1 ou 2 phrases propres à la fac</span>' : !corps ? ' <span class="aide">pas encore de modèle : le créer sur la page Suivi (bloc « Modèle d’e-mail »)</span>' : ""}<textarea id="m-corps">${esc(corps)}</textarea></label>
+        <label class="f">Message<textarea id="m-corps">${esc(corps)}</textarea></label>
         <div class="rangee"><button class="btn" id="copier">Copier le message</button>
           ${mail ? `<a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Ouvrir dans la messagerie</a>` : ""}
-          <button class="btn" id="brouillon">Enregistrer le brouillon</button>
+          <button class="btn" id="nouvelle-version">Enregistrer comme nouvelle version</button>
           <label class="f" style="flex:0 1 150px">Envoyé le<input type="date" id="m-date" value="${esc(s.date_envoi || auj())}"></label>
           <button class="btn prim" id="envoye">${s.date_envoi ? "Mettre à jour l'envoi" : "✓ Marquer comme envoyé"}</button><span class="ok" id="ok-msg"></span></div>
-        <p class="aide">« Marquer comme envoyé » garde le message tel quel, passe la fac en « E-mail envoyé » et programme une relance 14 jours plus tard.</p></section>
+        <p class="aide">Modifie le texte puis « Enregistrer comme nouvelle version » : la version de départ reste dans la liste. « Marquer comme envoyé » retient la version affichée (enregistrée d'abord si elle a été modifiée), passe la fac en « E-mail envoyé » et programme une relance 14 jours plus tard.</p></section>
       <section class="carte"><div class="etape${s.date_reponse ? " fait" : ""}"><span class="num">2</span>La réponse du coach${s.date_reponse ? ` <span class="fait-le">· reçue le ${jour(s.date_reponse)}</span>` : ""}</div>
         <textarea id="r-texte" rows="6" placeholder="Coller ici la réponse du coach (ou résumer un appel)…">${esc(s.reponse)}</textarea>
         <div class="rangee"><label class="f" style="flex:0 1 150px">Reçue le<input type="date" id="r-date" value="${esc(s.date_reponse || auj())}"></label>
@@ -496,6 +542,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       $("o-reste").textContent = f.cout == null ? "—" : fmt(f.cout - v("o-sport") - v("o-aca") - v("o-autre"));
     }));
     $("m-objet").addEventListener("input", () => { const a = $("ouvrir-mail"); if (a) a.href = `mailto:${mail}?subject=${encodeURIComponent($("m-objet").value)}`; });
+    ["m-objet", "m-corps"].forEach(i => $(i).addEventListener("input", () => { if (!MODIFIE) { MODIFIE = true; $("v-etat").innerHTML = etatVersion(VERS.find(x => x.id === COURANTE), "x"); } }));
   }
 
   // ------------------------------------------------------------ navigation et actions
@@ -516,6 +563,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   window.addEventListener("hashchange", () => route().then(() => window.scrollTo(0, 0)).catch(erreur));
   function erreur(err) { alert("Erreur : " + (err && err.message || err)); }
   document.addEventListener("change", e => {
+    if (e.target.id === "tri-v") { TRI_V = e.target.value; const m = /^#fac=(.+)$/.exec(location.hash); if (m) pageFac(decodeURIComponent(m[1])).catch(erreur); return; }
     if (e.target.id === "qui") { QUI = e.target.value; garder("cc-suivi-qui", QUI); FILTRE = ""; route().catch(erreur); }
   });
   document.addEventListener("click", async e => {
@@ -525,6 +573,14 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const montre = (el, txt) => { const x = $(el); if (x) x.textContent = txt; };
     try {
       if (t.id === "exporter") return exporter();
+      const vl = t.closest("tr.v-ligne"); if (vl && !t.dataset.supprV) {
+        if (MODIFIE && !confirm("Le texte modifié n'est pas enregistré. Afficher quand même cette version ?")) return;
+        COURANTE = Number(vl.dataset.version); await pageFac(id); return;
+      }
+      if (t.dataset.supprV) {
+        if (confirm("Supprimer cette version du message ?")) { ok(await sb.from("versions_message").delete().eq("id", t.dataset.supprV)); if (COURANTE === Number(t.dataset.supprV)) COURANTE = null; await route(); }
+        return;
+      }
       if (t.id === "voir-modele") { e.preventDefault(); const b = $("bloc-modele"); b.open = true; b.scrollIntoView({ behavior: "smooth" }); return; }
       if (t.id === "mod-ref") {
         const r = ok(await sb.from("modele_reference").select("*").maybeSingle());
@@ -544,9 +600,12 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         case "copier":
           try { await navigator.clipboard.writeText($("m-corps").value); } catch { $("m-corps").select(); document.execCommand("copy"); }
           montre("ok-msg", "Message copié."); break;
-        case "brouillon": await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value }); montre("ok-msg", "Brouillon enregistré."); break;
+        case "nouvelle-version": await nouvelleVersion(id); await pageFac(id); montre("ok-msg", "Nouvelle version enregistrée."); break;
         case "envoye": {
           const d = $("m-date").value || auj(), avant = (SUIVI.get(id) || {}).statut || "a_contacter";
+          const vid = (MODIFIE || COURANTE == null) ? await nouvelleVersion(id) : COURANTE;
+          ok(await sb.from("versions_message").update({ envoyee: false }).eq("user_id", QUI).eq("fac_id", id).neq("id", vid));
+          ok(await sb.from("versions_message").update({ envoyee: true }).eq("id", vid));
           await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value, date_envoi: d, relance: plus(d, 14),
                                   statut: ORDRE.indexOf(avant) < ORDRE.indexOf("envoye") ? "envoye" : avant });
           await noter(id, "envoi", "E-mail envoyé — " + $("m-objet").value, d); await route(); break;
