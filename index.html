@@ -1164,14 +1164,14 @@ function ficheHTML(t){
   const P=t.prix;
   const prix=`<div class="ftxt"><b>💵 Prix pour un étranger :</b> ${!P ? 'non renseigné (ni tarif relevé, ni donnée College Scorecard).'
     : P.exclu ? `⛔ sans objet. ${esc(P.exclu)}`
-    : `<b>≈ ${usd(P.tot)} / an</b> avant bourse — scolarité et frais ${usd(P.scol)} + ${P.log_budget?'budget de vie':P.log_horscampus?'logement hors campus (estimation Scorecard, pas de logement sur le campus)':'logement et repas'} ${usd(P.log)} + assurance santé ${usd(P.ass)}${P.ass_forfait?' (forfait)':''}.
+    : `<b>≈ ${usd(P.tot)} / an</b> ${P.fac!=null?'coût réel, ':''}avant bourse — scolarité et frais ${usd(P.scol)} + ${P.log_budget?'budget de vie':P.log_horscampus?'logement hors campus (estimation Scorecard, pas de logement sur le campus)':'logement et repas'} ${usd(P.log)} + assurance santé ${usd(P.ass)}${P.ass_forfait?' (forfait)':''}${P.fac!=null?` = <b>coût fac ${usd(P.fac)}</b> ; + livres ${usd(P.livres)}${P.livres_fac?'':' (estimation)'} + vie courante ${usd(P.vie_perso)}${P.vie_fac?'':' (estimation)'} + un aller-retour en avion ${usd(P.avion)}`:''}.
       ${MON_BUDGET!=null?`<br><span class="fsmall">Avec ${usd(MON_BUDGET)} de budget, il faut <b>${P.tot>MON_BUDGET?usd(P.tot-MON_BUDGET)+' de bourse, soit '+Math.round((1-MON_BUDGET/P.tot)*100)+' % du prix':'aucune bourse'}</b>.</span>`:''}
       ${P.auto?`<br><span class="fsmall">✅ Réduction automatique : scolarité ramenée à ${usd(P.auto)}${P.auto_cond?` (${esc(P.auto_cond)})`:''}.</span>`:''}
       ${P.plein?`<br><span class="fsmall">✅ Prix déjà réduit pour tout étudiant étranger admis : scolarité ${usd(P.plein)} au tarif plein, ramenée à ${usd(P.scol)}${P.auto_cond?` (${esc(P.auto_cond)})`:''}.</span>`:''}
       ${P.bourse?`<br><span class="fsmall">🎓 Bourses au mérite pour étrangers : ${esc(P.bourse)}</span>`:''}
       <br><span class="fsmall">${P.src==='estime'
         ? `Estimation College Scorecard (tarif hors-État${P.log_budget?', budget de vie car pas de logement sur le campus publié':' + logement sur le campus'}) — à vérifier sur le site de l'école.`
-        : `Relevé sur le site de l'école${P.annee?' ('+esc(P.annee)+')':''}${P.src==='deduit'?', recalculé à partir de ses tarifs':''}.`} Hors livres, billets d'avion et frais personnels.</span>
+        : `Relevé sur le site de l'école${P.annee?' ('+esc(P.annee)+')':''}${P.src==='deduit'?', recalculé à partir de ses tarifs':''}.`}${P.fac!=null?'':" Hors livres, billets d'avion et frais personnels."}</span>
       ${(P.note||(P.sources||[]).length)?`<details class="fsmall prixsrc"><summary>détail du calcul et sources</summary>${P.note?`<p>${esc(P.note)}</p>`:''}${(P.sources||[]).length?`<p>${P.sources.map(u=>`<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,60))} ↗</a>`).join('<br>')}</p>`:''}</details>`:''}`}</div>`;
   if(!t.summary&&!t.course&&!t.police&&!t.ambiance)
     return `<div class="fiche-box">${head}${axes}${gline}<p class="fnone">Fiche campus pas encore rédigée pour cette fac.</p>${prix}${voie}${sourcesHTML(t)}</div>`;

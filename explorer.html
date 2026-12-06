@@ -242,7 +242,7 @@ button{cursor:pointer}
 .fi-cout .l b{font-family:"Space Grotesk",sans-serif;font-size:24px;color:var(--accent)}
 .fi-cout .l b small{font-family:"Inter",sans-serif;font-size:12px;font-weight:500;color:var(--muted)}
 .fi-barres{height:10px;border-radius:999px;overflow:hidden;display:flex}
-.fi-barres i:nth-child(1){background:var(--accent)}.fi-barres i:nth-child(2){background:var(--h2)}.fi-barres i:nth-child(3){background:var(--h5)}
+.fi-barres i.hors{background:#b58b2a}.fi-barres i.hors+i.hors{background:color-mix(in srgb,#b58b2a 45%,var(--panel))}.fi-barres i:nth-child(1){background:var(--accent)}.fi-barres i:nth-child(2){background:var(--h2)}.fi-barres i:nth-child(3){background:var(--h5)}
 .fi-cout p{margin:0;font-size:12px;color:var(--muted)}
 .fi-cout .ecart{font-weight:600;color:#9E1F24}.fi-cout .ecart.ok{color:#1D5E3F}
 .fi-texte{margin:0;font-size:14px;color:var(--ink)}
@@ -281,6 +281,7 @@ button{cursor:pointer}
 .fd-past.ok{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .fd-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .fd-tot span{font-size:13px;color:var(--muted);font-weight:600}
+.fd-sous{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;border-top:1px solid var(--line);padding-top:6px}
 .fd-tot b{font:700 28px "Space Grotesk",sans-serif;color:var(--accent);white-space:nowrap}
 .fd-barres{height:10px;border-radius:999px;overflow:hidden;display:flex}
 .fd-leg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;font-size:13px;align-items:center}
@@ -874,14 +875,14 @@ function ficheHTML(t){
   const P=t.prix;
   const prix=`<div class="ftxt"><b>💵 Prix pour un étranger :</b> ${!P ? 'non renseigné (ni tarif relevé, ni donnée College Scorecard).'
     : P.exclu ? `⛔ sans objet. ${esc(P.exclu)}`
-    : `<b>≈ ${usd(P.tot)} / an</b> avant bourse — scolarité et frais ${usd(P.scol)} + ${P.log_budget?'budget de vie':P.log_horscampus?'logement hors campus (estimation Scorecard, pas de logement sur le campus)':'logement et repas'} ${usd(P.log)} + assurance santé ${usd(P.ass)}${P.ass_forfait?' (forfait)':''}.
+    : `<b>≈ ${usd(P.tot)} / an</b> ${P.fac!=null?'coût réel, ':''}avant bourse — scolarité et frais ${usd(P.scol)} + ${P.log_budget?'budget de vie':P.log_horscampus?'logement hors campus (estimation Scorecard, pas de logement sur le campus)':'logement et repas'} ${usd(P.log)} + assurance santé ${usd(P.ass)}${P.ass_forfait?' (forfait)':''}${P.fac!=null?` = <b>coût fac ${usd(P.fac)}</b> ; + livres ${usd(P.livres)}${P.livres_fac?'':' (estimation)'} + vie courante ${usd(P.vie_perso)}${P.vie_fac?'':' (estimation)'} + un aller-retour en avion ${usd(P.avion)}`:''}.
       ${MON_BUDGET!=null?`<br><span class="fsmall">Avec ${usd(MON_BUDGET)} de budget, il faut <b>${P.tot>MON_BUDGET?usd(P.tot-MON_BUDGET)+' de bourse, soit '+Math.round((1-MON_BUDGET/P.tot)*100)+' % du prix':'aucune bourse'}</b>.</span>`:''}
       ${P.auto?`<br><span class="fsmall">✅ Réduction automatique : scolarité ramenée à ${usd(P.auto)}${P.auto_cond?` (${esc(P.auto_cond)})`:''}.</span>`:''}
       ${P.plein?`<br><span class="fsmall">✅ Prix déjà réduit pour tout étudiant étranger admis : scolarité ${usd(P.plein)} au tarif plein, ramenée à ${usd(P.scol)}${P.auto_cond?` (${esc(P.auto_cond)})`:''}.</span>`:''}
       ${P.bourse?`<br><span class="fsmall">🎓 Bourses au mérite pour étrangers : ${esc(P.bourse)}</span>`:''}
       <br><span class="fsmall">${P.src==='estime'
         ? `Estimation College Scorecard (tarif hors-État${P.log_budget?', budget de vie car pas de logement sur le campus publié':' + logement sur le campus'}) — à vérifier sur le site de l'école.`
-        : `Relevé sur le site de l'école${P.annee?' ('+esc(P.annee)+')':''}${P.src==='deduit'?', recalculé à partir de ses tarifs':''}.`} Hors livres, billets d'avion et frais personnels.</span>
+        : `Relevé sur le site de l'école${P.annee?' ('+esc(P.annee)+')':''}${P.src==='deduit'?', recalculé à partir de ses tarifs':''}.`}${P.fac!=null?'':" Hors livres, billets d'avion et frais personnels."}</span>
       ${(P.note||(P.sources||[]).length)?`<details class="fsmall prixsrc"><summary>détail du calcul et sources</summary>${P.note?`<p>${esc(P.note)}</p>`:''}${(P.sources||[]).length?`<p>${P.sources.map(u=>`<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,60))} ↗</a>`).join('<br>')}</p>`:''}</details>`:''}`}</div>`;
   if(!t.summary&&!t.course&&!t.police&&!t.ambiance)
     return `<div class="fiche-box">${head}${axes}${gline}<p class="fnone">Fiche campus pas encore rédigée pour cette fac.</p>${prix}${voie}${sourcesHTML(t)}</div>`;
@@ -1447,10 +1448,14 @@ function axe(t, k, nom) {
 function blocCout(t) {
   const p = t.prix; if (!p || p.tot == null) return `<div class="fi-cout"><div class="l"><span>Coût pour un étranger</span><b>—</b></div><p>Prix non publié par la fac.</p></div>`;
   const parts = [["Scolarité", p.scol], ["logement", p.log], ["assurance", p.ass]].filter(([, v]) => v);
+  const plus = p.fac != null ? [["livres", p.livres], ["vie et avion", p.vie]] : [];
   const ecart = MON_BUDGET != null ? p.tot - MON_BUDGET : null;
-  return `<div class="fi-cout"><div class="l"><span>Coût pour un étranger</span><b>${fmt(p.tot)} $<small> / an</small></b></div>
-    ${parts.length ? `<div class="fi-barres">${parts.map(([, v]) => `<i style="flex:${v}"></i>`).join("")}</div>
-    <p>${parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" · ")}${p.src === "estime" ? " · estimation" : ""} · avant bourse</p>` : ""}
+  return `<div class="fi-cout"><div class="l"><span>Coût réel pour un étranger</span><b>${fmt(p.tot)} $<small> / an</small></b></div>
+    ${parts.length ? `<div class="fi-barres">${parts.map(([, v]) => `<i style="flex:${v}"></i>`).join("")}${plus.map(([, v]) => `<i class="hors" style="flex:${v}"></i>`).join("")}</div>
+    ${p.fac != null ? `<p><b>Coût fac ${fmt(p.fac)} $</b> : ${parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" · ")}</p>
+    <p><b>+ ${fmt(p.tot - p.fac)} $</b> hors fac : livres ${fmt(p.livres)} · vie courante ${fmt(p.vie_perso)} · avion ${fmt(p.avion)}</p>`
+      : `<p>${parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" · ")}</p>`}
+    <p>${p.src === "estime" ? "estimation · " : ""}avant bourse</p>` : ""}
     ${ecart != null ? `<p class="ecart${ecart <= 0 ? " ok" : ""}">${ecart <= 0 ? `Dans ton budget (${fmt(-ecart)} $ de marge)` : `${fmt(ecart)} $ au-dessus de ton budget`}</p>` : ""}</div>`;
 }
 function blocEtudes(t) {
@@ -1533,10 +1538,15 @@ function fdCout(t) {
   if (p.tot == null) return `<p class="faint">Prix non publié par la fac.</p>`;
   const parts = [["Scolarité et frais", p.scol, "var(--accent)"], [p.log_horscampus ? "Logement (hors campus, estimation)" : "Logement et repas", p.log, "var(--h2)"],
                  [p.ass_forfait ? "Assurance santé (forfait estimé)" : "Assurance santé", p.ass, "var(--h4)"]].filter(x => x[1]);
+  const plus = p.fac != null ? [[p.livres_fac ? "Livres et fournitures (chiffre de la fac)" : "Livres et fournitures (estimation)", p.livres, "#b58b2a"],
+                                [`Vie courante${p.vie_fac ? " (chiffre de la fac)" : " (estimation)"} + avion ${fmt(p.avion)} $`, p.vie, "color-mix(in srgb,#b58b2a 45%,var(--panel))"]] : [];
   const ecart = MON_BUDGET != null ? p.tot - MON_BUDGET : null;
-  return `<div class="fd-tot"><span>Total par an, avant bourse${p.src === "estime" ? " · estimation" : ""}</span><b>${fmt(p.tot)} $</b></div>
-    <div class="fd-barres">${parts.map(([, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("")}</div>
+  return `<div class="fd-tot"><span>Coût réel par an, avant bourse${p.src === "estime" ? " · estimation" : ""}</span><b>${fmt(p.tot)} $</b></div>
+    <div class="fd-barres">${[...parts, ...plus].map(([, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("")}</div>
+    ${p.fac != null ? `<div class="fd-sous"><span>Coût fac</span><b>${fmt(p.fac)} $</b></div>` : ""}
     <div class="fd-leg">${parts.map(([k, v, c]) => `<i style="background:${c}"></i><span>${esc(k)}</span><b>${fmt(v)} $</b>`).join("")}</div>
+    ${plus.length ? `<div class="fd-sous"><span>Hors fac</span><b>+ ${fmt(p.tot - p.fac)} $</b></div>
+    <div class="fd-leg">${plus.map(([k, v, c]) => `<i style="background:${c}"></i><span>${esc(k)}</span><b>${fmt(v)} $</b>`).join("")}</div>` : ""}
     ${ecart != null ? `<p class="fd-ecart${ecart <= 0 ? " ok" : ""}">${ecart <= 0 ? `Dans ton budget (${fmt(-ecart)} $ de marge)` : `${fmt(ecart)} $ au-dessus de ton budget`}</p>` : ""}
     ${p.auto_cond || p.plein ? `<div class="fd-encart"><b>Réduction automatique</b>${p.auto_cond ? " · " + esc(p.auto_cond) : ""}${p.plein ? `. Sans elle : ${fmt(p.plein)} $ de scolarité.` : ""}</div>` : ""}
     ${p.auto && !p.plein ? `<div class="fd-encart"><b>Réduction possible</b> · ${fmt(p.auto)} $ de scolarité${p.auto_cond ? " si " + esc(p.auto_cond) : ""}.</div>` : ""}
