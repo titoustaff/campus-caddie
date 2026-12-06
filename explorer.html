@@ -149,6 +149,11 @@ button{cursor:pointer}
 .ex-etoile svg path{fill:none;stroke:currentColor}
 .ex-etoile[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 .ex-etoile[aria-pressed="true"] svg path{fill:currentColor}
+.ex-icones{display:flex;flex-direction:column;gap:6px}
+.ex-cible{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:1.15rem;cursor:pointer;filter:grayscale(1);opacity:.55}
+.ex-cible:hover{opacity:.9}
+.ex-cible[aria-pressed="true"]{filter:none;opacity:1;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.ex-b.ex-statut{background:var(--accent);color:#fff;font-weight:600}
 .ex-badges{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600}
 .ex-b{padding:4px 10px;border-radius:999px;background:var(--panel2);color:var(--muted)}
 .ex-b.ex-reco{background:var(--accent);color:#fff}
@@ -210,6 +215,7 @@ button{cursor:pointer}
 .fi-barre{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-shrink:0}
 .fi-barre .ex-btn{height:44px}
 .fi-barre .ex-etoile{margin-left:auto}
+.fi-barre .ex-cible{flex:none}
 .fi-corps{flex:1;overflow-y:auto;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px}
 .fi-sur{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--h5)}
 .fi-corps h2{margin:4px 0 4px;font-size:30px;line-height:1.1;color:var(--accent)}
@@ -532,7 +538,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <span class="cc-logo-ic"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M7 19V4l9 3.8L7 11.6" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path class="cc-etoile" d="M16.5 13.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/></svg></span>
       <span class="cc-logo-txt"><b>Campus<span>Caddie</span></b><small class="cc-devise">College golf · <span class="cc-usa" title="Clique pour le son">USA</span></small></span>
     </a>
-    <nav class="cc-nav" aria-label="Navigation"><a class="ici" href="explorer.html">Explorer <span class="cc-neuf">nouveau</span></a><a href="index.html">Programmes</a><a href="carte.html">Carte</a><a href="fieldlevel.html">FieldLevel</a><a href="aide.html">Aide</a><a class="cc-si-contacts" href="suivi.html" hidden>Suivi</a><a class="cc-si-admin" href="admin.html" hidden>Accès</a></nav>
+    <nav class="cc-nav" aria-label="Navigation"><a class="ici" href="explorer.html">Explorer <span class="cc-neuf">nouveau</span></a><a href="index.html">Programmes</a><a href="carte.html">Carte</a><a href="fieldlevel.html">FieldLevel</a><a href="aide.html">Aide</a><a href="cibles.html">Mes cibles</a><a class="cc-si-contacts" href="suivi.html" hidden>Suivi</a><a class="cc-si-admin" href="admin.html" hidden>Accès</a></nav>
     <span id="cc-maj"></span>
     <div class="cc-compte">
       <button type="button" id="cc-compte-btn" aria-expanded="false" aria-controls="cc-menu"><span class="cc-av" id="cc-av">·</span><span id="cc-qui"></span></button>
@@ -1172,6 +1178,10 @@ const POIDS_DEF = { places: 3, niveau: 2, etudes: 2, note: 2, budget: 2 };
 const lirePoids = p => { const r = { ...POIDS_DEF }; if (p) for (const k in r) if ([0, 1, 2, 3].includes(p[k])) r[k] = p[k]; return r; };
 let MES_POIDS = lirePoids((META.profil || {}).poids);
 const SEL = new Set((META.selection || []).filter(n => DATA.some(t => t.name === n)));
+// « Mes cibles » (007_mes_cibles.sql) : 🎯 ajoute la fac à l'écran Mes cibles ; badge du statut de suivi
+const CIBLES = new Set(), STATUT_F = new Map();
+const ST_NOM = { envoye: "E-mail envoyé", relance: "Relancé", discussion: "En discussion", offre: "Offre reçue", refus: "Refus", ecarte: "Écartée" };
+const MOI_ID = (window.CC_USER || {}).id;
 const DEF = () => ({ q: "", divs: new Set(DIVK), note: "", st: "", places: false, fr: false, intl: false, indoor: false,
   proche: false, niveaux: new Set(), dansBudget: true, domaine: false, sel: false, zone: null, tri: "reco" });
 let S = DEF(), LIM = 40, FAC = null, TOUT_EFFECTIF = false;
@@ -1292,8 +1302,9 @@ function carteFac(t, q) {
   return `<article class="ex-carte-fac${FAC === t.name ? " ouverte" : ""}" data-nom="${esc(t.name)}">
   <div class="ex-haut"><div><button type="button" class="ex-nom" data-ouvrir>${esc(t.name)}</button><div class="ex-sous">${sousTitre(t)}</div></div>
   <div class="ex-places${t.seniors ? "" : " zero"}"><b>${vide ? "—" : t.seniors || 0}</b><small>places 2027</small></div>
-  <button type="button" class="ex-etoile" data-etoile aria-pressed="${dans}" aria-label="${dans ? "Retirer" : "Ajouter"} ${esc(t.name)} ${dans ? "de" : "à"} ma sélection">${ETOILE}</button></div>
-  <div class="ex-badges">${S.tri === "reco" ? `<span class="ex-b ex-reco" title="Places, niveau, études, note de la fac et budget, pondérés selon ce qui compte pour toi (Mon profil)">Pertinence ${pertinence(t)}</span>` : ""}${badges(t, q)}</div></article>`;
+  <div class="ex-icones"><button type="button" class="ex-etoile" data-etoile aria-pressed="${dans}" aria-label="${dans ? "Retirer" : "Ajouter"} ${esc(t.name)} ${dans ? "de" : "à"} ma sélection">${ETOILE}</button>
+  <button type="button" class="ex-cible" data-cible aria-pressed="${CIBLES.has(t.name)}" title="${CIBLES.has(t.name) ? "Dans Mes cibles (cliquer pour retirer)" : "Ajouter à Mes cibles"}" aria-label="${CIBLES.has(t.name) ? "Retirer" : "Ajouter"} ${esc(t.name)} ${CIBLES.has(t.name) ? "de" : "à"} Mes cibles">🎯</button></div></div>
+  <div class="ex-badges">${S.tri === "reco" ? `<span class="ex-b ex-reco" title="Places, niveau, études, note de la fac et budget, pondérés selon ce qui compte pour toi (Mon profil)">Pertinence ${pertinence(t)}</span>` : ""}${badges(t, q)}${STATUT_F.has(t.name) ? `<span class="ex-b ex-statut">${esc(ST_NOM[STATUT_F.get(t.name)])}</span>` : ""}</div></article>`;
 }
 
 // ------------------------------------------------------------ rendu
@@ -1607,6 +1618,7 @@ function dessinerFiche(t) {
       ${t.lat != null ? `<button type="button" class="ex-btn" id="fi-carte">Voir sur la carte</button>` : ""}
       <button type="button" class="ex-btn" id="fi-detail" aria-pressed="${DETAIL}">Fiche détaillée</button>
       <button type="button" class="ex-etoile" id="fi-etoile" aria-pressed="${dans}" aria-label="${dans ? "Retirer de" : "Ajouter à"} ma sélection">${ETOILE}</button>
+      <button type="button" class="ex-cible" id="fi-cible" aria-pressed="${CIBLES.has(t.name)}" title="${CIBLES.has(t.name) ? "Dans Mes cibles (cliquer pour retirer)" : "Ajouter à Mes cibles"}">🎯</button>
     </div>
     <div class="fi-corps" id="fi-corps">
       <div><div class="fi-sur">${esc(DIV_NOM[divKey(t)] || t.division)}${t.conf ? " · " + esc(t.conf) : ""}</div>
@@ -1662,6 +1674,25 @@ function fermer() {
   document.querySelectorAll(".ex-carte-fac.ouverte").forEach(c => c.classList.remove("ouverte"));
   if (map) setTimeout(() => map.invalidateSize(), 30);
   const b = document.querySelector(`.ex-carte-fac[data-nom="${CSS.escape(nom)}"] [data-ouvrir]`); if (b) b.focus({ preventScroll: true });
+}
+async function basculerCible(nom) {
+  if (!sb || !MOI_ID) return;
+  const dans = CIBLES.has(nom);
+  if (dans && !confirm(`Retirer ${nom} de Mes cibles ? Son suivi et ses messages sont conservés.`)) return;
+  const r = dans ? await sb.from("mes_cibles").delete().eq("user_id", MOI_ID).eq("fac_id", nom)
+                 : await sb.from("mes_cibles").upsert({ user_id: MOI_ID, fac_id: nom, lot_id: null, rang: 0 }, { onConflict: "user_id,fac_id" });
+  if (r.error) return alert("Mes cibles n'est pas encore disponible : " + r.error.message);
+  if (dans) CIBLES.delete(nom); else CIBLES.add(nom);
+  document.querySelectorAll(`.ex-carte-fac[data-nom="${CSS.escape(nom)}"] [data-cible], ${FAC === nom ? "#fi-cible" : "#rien"}`).forEach(b => {
+    b.setAttribute("aria-pressed", CIBLES.has(nom)); b.title = CIBLES.has(nom) ? "Dans Mes cibles (cliquer pour retirer)" : "Ajouter à Mes cibles"; });
+}
+async function chargerCibles() {
+  if (!sb || !MOI_ID) return;
+  const [c, s] = await Promise.all([sb.from("mes_cibles").select("fac_id").eq("user_id", MOI_ID), sb.from("suivi").select("fac_id,statut").eq("user_id", MOI_ID)]);
+  if (c.error) return;                        // 007 pas encore passé : l'Explorer marche sans
+  c.data.forEach(r => CIBLES.add(r.fac_id));
+  (s.data || []).forEach(r => { if (r.statut && r.statut !== "a_contacter") STATUT_F.set(r.fac_id, r.statut); });
+  render(); if (FAC) dessinerFiche(PAR_NOM.get(FAC));
 }
 function basculerSel(nom) {
   if (SEL.has(nom)) SEL.delete(nom); else SEL.add(nom);
@@ -1778,6 +1809,7 @@ $("ex-liste").addEventListener("click", e => {
   if (e.target.closest("#ex-plus")) { LIM += 40; render(); return; }
   const c = e.target.closest(".ex-carte-fac"); if (!c) return;
   if (e.target.closest("[data-etoile]")) { basculerSel(c.dataset.nom); return; }
+  if (e.target.closest("[data-cible]")) { basculerCible(c.dataset.nom); return; }
   ouvrir(c.dataset.nom);
 });
 $("ex-liste").addEventListener("mouseover", e => { const c = e.target.closest(".ex-carte-fac"); surligner(c ? c.dataset.nom : null); });
@@ -1793,6 +1825,7 @@ $("ex-actifs").addEventListener("click", e => {
 $("ex-fiche").addEventListener("click", e => {
   if (e.target.closest("#fi-retour")) return fermer();
   if (e.target.closest("#fi-etoile")) return basculerSel(FAC);
+  if (e.target.closest("#fi-cible")) return basculerCible(FAC);
   if (e.target.closest("#fi-carte")) { const n = FAC; fermer(); return montrerSurCarte(n); }
   if (e.target.closest("#fi-detail, [data-detail]")) {
     DETAIL = !DETAIL; garderMeta({ fiche: DETAIL ? "detail" : "resume" });
@@ -1838,6 +1871,7 @@ if (!MOBILE.matches) initCarte();
 render();
 const lien = new URLSearchParams(location.hash.slice(1)).get("fac");
 if (lien && PAR_NOM.has(lien)) ouvrir(lien, true);
+chargerCibles();
 })();
 
 </script>
