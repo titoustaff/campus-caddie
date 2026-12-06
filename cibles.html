@@ -422,7 +422,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const erreur = err => alert("Erreur : " + (err && err.message || err));
 
   let QUI = ADMIN ? (lire("cc-cibles-qui") || MOI.id) : MOI.id;
-  let VUE = lire("cc-cibles-vue") === "liste" ? "liste" : "icones";      // affichage : icônes (tableau de lots) ou liste
+  let VUE = lire("cc-cibles-vue") === "icones" ? "icones" : "liste";   // liste par défaut      // affichage : icônes (tableau de lots) ou liste
   let TRI = { col: "rang", sens: 1 };
   let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map();
   let VERS = [], COURANTE = null, MODIFIE = false, GLISSE = null;
