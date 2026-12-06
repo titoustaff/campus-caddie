@@ -117,6 +117,35 @@ tr.v-cour td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .col-outils{display:flex;gap:2px}
 .mini{font:inherit;font-size:.8rem;border:1px solid transparent;background:none;color:var(--muted);border-radius:6px;padding:2px 5px;cursor:pointer}
 .mini:hover{border-color:var(--line);color:var(--ink)}
+/* fenêtre de lot */
+.voile{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,#0b1a2e 42%,transparent);backdrop-filter:blur(3px);opacity:0;transition:opacity .16s ease}
+.voile.ouvert{opacity:1}
+.fen{--c:var(--accent);position:relative;width:min(440px,100%);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:26px 22px 18px;box-shadow:0 24px 60px rgba(8,20,40,.28);display:flex;flex-direction:column;gap:14px;overflow:hidden;transform:translateY(10px) scale(.98);transition:transform .18s ease}
+.voile.ouvert .fen{transform:none}
+.fen-bande{position:absolute;inset:0 0 auto 0;height:6px;background:var(--c);transition:background .2s}
+.fen h2{font-family:Fraunces,serif;font-size:1.45rem;margin:0}
+.fen-txt{margin:0;color:var(--muted)}
+.fen label.f,.fen div.f{flex:none}
+.fen div.f{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:600}
+.fen input{padding:.6rem .7rem;font-size:1rem}
+.fen input:focus{outline:2px solid color-mix(in srgb,var(--c) 55%,transparent);outline-offset:1px;border-color:var(--c)}
+.fac-opt{font-weight:400;color:var(--faint,var(--muted))}
+.idees{display:flex;flex-wrap:wrap;gap:6px;margin-top:-6px}
+.idee{font:inherit;font-size:.8rem;border:1px dashed var(--line);background:var(--ground);color:var(--muted);border-radius:999px;padding:.2rem .65rem;cursor:pointer}
+.idee:hover{border-style:solid;border-color:var(--c);color:var(--ink)}
+.nuancier{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
+.nuance{width:30px;height:30px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line);cursor:pointer;transition:transform .12s}
+.nuance:hover{transform:scale(1.1)}
+.nuance[aria-checked=true]{box-shadow:0 0 0 2px var(--ink);transform:scale(1.1)}
+.apercu-lot{display:flex;align-items:center;gap:8px;background:var(--panel2);border-radius:12px;padding:.6rem .8rem;border-left:4px solid var(--c)}
+.apercu-lot .pastille-c{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
+.apercu-lot b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apercu-lot small{color:var(--muted)}
+.fen-pied{display:flex;gap:8px;align-items:center;margin-top:4px}
+.btn.danger{background:#a3372a;border-color:#a3372a;color:#fff;font-weight:600}
+.btn.lien-danger{border-color:transparent;color:#a3372a;padding-left:.3rem}
+.btn.lien-danger:hover{border-color:color-mix(in srgb,#a3372a 40%,transparent)}
+.btn:disabled{opacity:.6;cursor:wait}
 .col-note{padding:6px 12px 0;font-size:.78rem;color:var(--muted)}
 .col-corps{padding:8px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:60px}
 .vide-col{font-size:.8rem;color:var(--muted);padding:8px;text-align:center}
@@ -492,6 +521,76 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       ${lot && lot.note ? `<div class="col-note">${esc(lot.note)}</div>` : ""}
       <div class="col-corps">${tri.map((c, i) => carte(c.fac_id, i + 1)).join("") || `<p class="vide-col">${lot ? "Glisse des facs ici." : "Ajoute des facs depuis l'Explorer avec 🎯."}</p>`}</div></section>`;
   }
+  // ------------------------------------------------------------ fenêtre « lot » (remplace les prompt())
+  const IDEES = ["Lot 1 · on paie", "Au soleil", "Coups de poker", "Plan B", "Favoris", "À relancer"];
+  function fenetreLot(lot, suppr) {
+    fermerLot();
+    const coul0 = lot ? (lot.couleur || COULEURS[0]) : COULEURS[LOTS.length % COULEURS.length];
+    const nbFacs = lot ? CIBLES.filter(c => c.lot_id === lot.id).length : 0;
+    const fond = document.createElement("div");
+    fond.className = "voile"; fond.id = "fen-lot";
+    fond.innerHTML = suppr ? `
+      <div class="fen" role="dialog" aria-modal="true" aria-labelledby="fl-titre" style="--c:${esc(coul0)}">
+        <div class="fen-bande"></div>
+        <h2 id="fl-titre">Supprimer « ${esc(lot.nom)} » ?</h2>
+        <p class="fen-txt">${nbFacs ? `Ses ${nbFacs} fac${nbFacs > 1 ? "s" : ""} repasse${nbFacs > 1 ? "nt" : ""} dans <b>À trier</b>.` : "Ce lot est vide."} Le suivi et les messages de chaque fac sont conservés.</p>
+        <div class="fen-pied"><button class="btn" data-fl="annuler">Annuler</button><button class="btn danger" data-fl="supprimer" data-id="${lot.id}">Supprimer le lot</button></div>
+      </div>` : `
+      <form class="fen" role="dialog" aria-modal="true" aria-labelledby="fl-titre" style="--c:${esc(coul0)}" id="fl-form">
+        <div class="fen-bande"></div>
+        <h2 id="fl-titre">${lot ? "Modifier le lot" : "Nouveau lot"}</h2>
+        <label class="f">Nom du lot<input id="fl-nom" maxlength="60" required value="${esc(lot ? lot.nom : "")}" placeholder="ex. Lot 1 · on paie" autocomplete="off"></label>
+        ${lot ? "" : `<div class="idees">${IDEES.filter(n => !LOTS.some(l => l.nom === n)).map(n => `<button type="button" class="idee" data-idee="${esc(n)}">${esc(n)}</button>`).join("")}</div>`}
+        <label class="f"><span>Note <span class="fac-opt">· facultatif</span></span><input id="fl-note" maxlength="140" value="${esc(lot ? lot.note || "" : "")}" placeholder="ex. budget ≤ 17 000 $, au soleil" autocomplete="off"></label>
+        <div class="f">Couleur<div class="nuancier" role="radiogroup" aria-label="Couleur du lot">${COULEURS.map(c =>
+          `<button type="button" class="nuance" role="radio" aria-checked="${c === coul0}" data-nuance="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join("")}</div></div>
+        <div class="apercu-lot"><span class="pastille-c"></span><b id="fl-apercu">${esc(lot ? lot.nom : "Nouveau lot")}</b><small>${nbFacs}</small></div>
+        <div class="fen-pied">${lot ? `<button type="button" class="btn lien-danger" data-fl="vers-suppr" data-id="${lot.id}">🗑 Supprimer</button>` : ""}
+          <span style="flex:1"></span><button type="button" class="btn" data-fl="annuler">Annuler</button>
+          <button type="submit" class="btn prim">${lot ? "Enregistrer" : "Créer le lot"}</button></div>
+      </form>`;
+    document.body.appendChild(fond);
+    requestAnimationFrame(() => fond.classList.add("ouvert"));
+    const fen = fond.querySelector(".fen");
+    let coul = coul0;
+    const nom = $("fl-nom");
+    if (nom) { nom.focus(); nom.select(); nom.addEventListener("input", () => { $("fl-apercu").textContent = nom.value.trim() || "Nouveau lot"; }); }
+    else fond.querySelector('[data-fl="annuler"]').focus();
+    fond.addEventListener("mousedown", e => { if (e.target === fond) fermerLot(); });
+    fond.addEventListener("keydown", e => { if (e.key === "Escape") fermerLot(); });
+    fond.addEventListener("click", async e => {
+      const b = e.target.closest("button"); if (!b) return;
+      try {
+        if (b.dataset.idee) { nom.value = b.dataset.idee; nom.dispatchEvent(new Event("input")); nom.focus(); return; }
+        if (b.dataset.nuance) {
+          coul = b.dataset.nuance; fen.style.setProperty("--c", coul);
+          fond.querySelectorAll(".nuance").forEach(x => x.setAttribute("aria-checked", x === b)); return;
+        }
+        if (b.dataset.fl === "annuler") return fermerLot();
+        if (b.dataset.fl === "vers-suppr") return fenetreLot(lot, true);
+        if (b.dataset.fl === "supprimer") {
+          b.disabled = true;
+          ok(await sb.from("lots_cibles").delete().eq("id", Number(b.dataset.id))); fermerLot(); await charger(); return rangement();
+        }
+      } catch (err) { erreur(err); }
+    });
+    const form = $("fl-form");
+    if (form) form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const n = nom.value.trim(), note = $("fl-note").value.trim();
+      if (!n) return nom.focus();
+      form.querySelector('[type="submit"]').disabled = true;
+      try {
+        if (lot) ok(await sb.from("lots_cibles").update({ nom: n, note: note || null, couleur: coul }).eq("id", lot.id));
+        else ok(await sb.from("lots_cibles").insert({ user_id: QUI, nom: n, note: note || null, couleur: coul, ordre: (LOTS.length + 1) * 10 }));
+        fermerLot(); await charger(); rangement();
+      } catch (err) { erreur(err); }
+    });
+  }
+  function fermerLot() {
+    const f = $("fen-lot"); if (!f) return;
+    f.classList.remove("ouvert"); setTimeout(() => f.remove(), 160);
+  }
   function rangement() {
     const tous = CIBLES.map(c => fac(c.fac_id));
     const cpt = Object.fromEntries(ORDRE.map(k => [k, tous.filter(f => f.statut === k).length]));
@@ -669,21 +768,10 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     const t = e.target, m = /^#fac=(.+)$/.exec(location.hash), id = m && decodeURIComponent(m[1]);
     const montre = (el, txt) => { const x = $(el); if (x) x.textContent = txt; };
     try {
-      if (t.id === "nouveau-lot") {
-        const nom = prompt("Nom du nouveau lot (ex. « Lot 1 · on paie », « Au soleil », « Coups de poker ») :"); if (!nom || !nom.trim()) return;
-        ok(await sb.from("lots_cibles").insert({ user_id: QUI, nom: nom.trim(), couleur: COULEURS[LOTS.length % COULEURS.length], ordre: (LOTS.length + 1) * 10 }));
-        await charger(); return rangement();
-      }
-      if (t.dataset.lotEdit) {
-        const l = LOTS.find(x => x.id === Number(t.dataset.lotEdit)); const nom = prompt("Nom du lot :", l.nom); if (nom === null) return;
-        const note = prompt("Note du lot (facultatif, ex. « budget ≤ 17 000 $, au soleil ») :", l.note || "");
-        const i = COULEURS.indexOf(l.couleur); const coul = confirm("Changer la couleur du lot ?") ? COULEURS[(i + 1) % COULEURS.length] : l.couleur;
-        ok(await sb.from("lots_cibles").update({ nom: nom.trim() || l.nom, note: note ?? l.note, couleur: coul }).eq("id", l.id)); await charger(); return rangement();
-      }
-      if (t.dataset.lotSuppr) {
-        if (!confirm("Supprimer ce lot ? Ses facs repassent dans « À trier ».")) return;
-        ok(await sb.from("lots_cibles").delete().eq("id", Number(t.dataset.lotSuppr))); await charger(); return rangement();
-      }
+      if (t.closest("#fen-lot")) return;              // la fenêtre de lot gère ses propres clics
+      if (t.id === "nouveau-lot") return fenetreLot(null);
+      if (t.dataset.lotEdit) return fenetreLot(LOTS.find(x => x.id === Number(t.dataset.lotEdit)));
+      if (t.dataset.lotSuppr) return fenetreLot(LOTS.find(x => x.id === Number(t.dataset.lotSuppr)), true);
       if (t.dataset.lotGauche || t.dataset.lotDroite) {
         const lid = Number(t.dataset.lotGauche || t.dataset.lotDroite), i = LOTS.findIndex(x => x.id === lid), j = i + (t.dataset.lotGauche ? -1 : 1);
         if (j < 0 || j >= LOTS.length) return; [LOTS[i], LOTS[j]] = [LOTS[j], LOTS[i]];
