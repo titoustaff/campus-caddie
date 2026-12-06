@@ -1061,11 +1061,17 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
     if (!t || t._complet) return;
     if (!charges.has(nom)) {
       if (attente) attente.insertAdjacentHTML("afterbegin", '<p class="cc-charge">Chargement de la fiche…</p>');
-      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom })])
-        .then(([f, r]) => {
+      // coordonnées du coach (004_contacts.sql) : seulement pour le rôle « contacts » ou l'admin ;
+      // une erreur sur ce seul appel ne doit pas empêcher la fiche de s'ouvrir.
+      const contact = window.CC_CONTACTS
+        ? Promise.resolve(sb.rpc("contact", { p_id: nom })).then(c => c.error ? null : c.data, () => null)
+        : Promise.resolve(null);
+      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom }), contact])
+        .then(([f, r, c]) => {
           if (f.error || r.error) throw f.error || r.error;
           Object.assign(t, f.data || {});
           if (Array.isArray(r.data)) t.players = r.data;
+          t._contact = c || null;
           t._complet = true;
         }));
     }
@@ -1087,6 +1093,8 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
     const { data: ok, error } = await sb.rpc(PAGE === "admin" ? "est_admin" : "est_autorise");
     if (error || !ok) { montrer("refuse"); $("cc-refuse-mel").textContent = session.user.email; return; }
     const { data: admin } = PAGE === "admin" ? { data: true } : await sb.rpc("est_admin");
+    // rôle « Lecteur + contacts » : voit les coordonnées des coachs (fausse si 004_contacts.sql n'est pas encore passé)
+    const { data: contacts } = admin ? { data: true } : await sb.rpc("voit_contacts");
     if (PAGE !== "admin" && PAGE !== "aide") {      // l'aide n'a besoin d'aucune donnée
       let facs, pub;
       try {
@@ -1107,6 +1115,7 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
     lance = true;
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
+    window.CC_CONTACTS = contacts === true;
     document.body.classList.toggle("cc-admin", !!admin);
     appliquerTheme((session.user.user_metadata || {}).theme);
     $("cc-qui").textContent = session.user.email;

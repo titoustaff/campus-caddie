@@ -251,6 +251,10 @@ button{cursor:pointer}
 .fi-actions a.principal{text-align:center;background:var(--accent);color:var(--panel);text-decoration:none;font-weight:600;padding:13px 16px;border-radius:12px}
 .fi-actions a.second{text-align:center;font-size:13px;font-weight:600;padding:8px;color:var(--accent)}
 .fi-avert{font-size:12px;color:var(--muted);margin:0}
+.fi-contact{background:var(--panel2);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.fi-contact p{margin:0;overflow-wrap:anywhere}
+.fi-contact a{color:var(--accent);font-weight:600}
+.fi-contact .averif{font-size:11px;font-weight:700;color:#9E1F24;background:#9E1F2414;border-radius:999px;padding:2px 8px;margin-left:6px}
 .fi-detail{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
 .fi-detail .dbox,.fi-detail>div{max-width:none}
 #fi-detail[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
@@ -982,6 +986,23 @@ function blocFL(t) {
       : `<p class="fi-avert">Pas d'annonce de recrutement relevée. Consulte la page de l'équipe sur fieldlevel.com.</p>`}</div>`;
 }
 
+// coordonnées du coach : rôle « Lecteur + contacts » ou admin (004_contacts.sql, chargées par cc.js avec la fiche)
+function blocContact(t) {
+  if (!window.CC_CONTACTS) return "";
+  const c = t._contact;
+  if (!t._complet) return "";
+  if (!c || !(c.email || c.tel)) return `<div class="fi-contact"><p class="fi-titre">Contact du coach</p>
+    <p class="fi-avert">Pas de coordonnées relevées pour cette fac${t.coach ? ` (coach ${esc(t.coach)})` : ""}.</p></div>`;
+  const tel = String(c.tel || "").replace(/[^\d+]/g, "");
+  return `<div class="fi-contact"><p class="fi-titre">Contact du coach${c.a_verifier ? ' <span class="averif">à vérifier</span>' : ""}</p>
+    ${c.coach ? `<p><b>${esc(c.coach)}</b></p>` : ""}
+    ${c.email ? `<p><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>` : ""}
+    ${c.tel ? `<p><a href="tel:${esc(tel)}">${esc(c.tel)}</a></p>` : ""}
+    ${c.note ? `<p class="fi-avert">${esc(c.note)}</p>` : ""}
+    ${c.source ? `<p class="fi-avert">Source : ${/^https?:\/\//.test(c.source) ? `<a href="${esc(c.source)}" target="_blank" rel="noopener">${esc(c.source.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))} ↗</a>` : esc(c.source)}</p>` : ""}
+    <p class="fi-avert">Coordonnées réservées à ton usage : ne pas les diffuser.</p></div>`;
+}
+
 // ------------------------------------------------------------ règles (mêmes que la page Programmes)
 const DIVK = ["D1", "D2", "D3", "NAIA", "JUCO"];
 const divKey = t => t.juco ? "JUCO" : (["D1", "D2", "D3"].includes(t.division) ? t.division : "NAIA");
@@ -1450,6 +1471,7 @@ function dessinerFiche(t) {
         <div class="fi-ch"><span>Niveau de l'équipe</span><b>${t.team_avg != null ? virg(t.team_avg) : "—"}</b><small>${n ? `<b style="font:inherit;font-weight:700;color:var(--accent)">${NIV_TXT[n.k]}</b> · ${esc(n.txt)}` : MON_SCORE == null ? "moyenne · indique la tienne" : "moyenne de score"}</small></div>
       </div>
       ${blocFL(t)}
+      ${blocContact(t)}
       ${DETAIL ? `<div class="fi-detail">${t._complet ? CCFICHE.blocFac(t) : ""}</div>` : `<div class="fi-deux">
         <div class="fi-col">
           <div style="display:flex;flex-direction:column;gap:10px"><p class="fi-titre">Notes de la fac${g ? ` <small>· ${virg(g.n)} sur 5${g.partiel ? ", partielle" : ""}</small>` : ""}</p>${AXES.map(([k, nom]) => axe(t, k, nom)).join("")}</div>
@@ -1461,7 +1483,7 @@ function dessinerFiche(t) {
           ${resume ? `<div><p class="fi-titre">En bref</p><p class="fi-texte">${esc(resume)}</p></div>` : ""}
           <div id="fi-joueurs">${blocJoueurs(t)}</div>
           <div class="fi-actions">
-            ${t.coach_mail ? `<a class="principal" href="mailto:${esc(t.coach_mail)}">Écrire au coach</a>` : ""}
+            ${(t._contact || {}).email || t.coach_mail ? `<a class="principal" href="mailto:${esc((t._contact || {}).email || t.coach_mail)}">Écrire au coach</a>` : ""}
             ${t.roster_url ? `<a class="second" href="${esc(t.roster_url)}" target="_blank" rel="noopener">Roster officiel ↗</a>` : ""}
             ${t.site ? `<a class="second" href="${esc(t.site)}" target="_blank" rel="noopener">Site de l'université ↗</a>` : ""}
           </div>
@@ -1781,11 +1803,17 @@ if (lien && PAR_NOM.has(lien)) ouvrir(lien, true);
     if (!t || t._complet) return;
     if (!charges.has(nom)) {
       if (attente) attente.insertAdjacentHTML("afterbegin", '<p class="cc-charge">Chargement de la fiche…</p>');
-      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom })])
-        .then(([f, r]) => {
+      // coordonnées du coach (004_contacts.sql) : seulement pour le rôle « contacts » ou l'admin ;
+      // une erreur sur ce seul appel ne doit pas empêcher la fiche de s'ouvrir.
+      const contact = window.CC_CONTACTS
+        ? Promise.resolve(sb.rpc("contact", { p_id: nom })).then(c => c.error ? null : c.data, () => null)
+        : Promise.resolve(null);
+      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom }), contact])
+        .then(([f, r, c]) => {
           if (f.error || r.error) throw f.error || r.error;
           Object.assign(t, f.data || {});
           if (Array.isArray(r.data)) t.players = r.data;
+          t._contact = c || null;
           t._complet = true;
         }));
     }
@@ -1807,6 +1835,8 @@ if (lien && PAR_NOM.has(lien)) ouvrir(lien, true);
     const { data: ok, error } = await sb.rpc(PAGE === "admin" ? "est_admin" : "est_autorise");
     if (error || !ok) { montrer("refuse"); $("cc-refuse-mel").textContent = session.user.email; return; }
     const { data: admin } = PAGE === "admin" ? { data: true } : await sb.rpc("est_admin");
+    // rôle « Lecteur + contacts » : voit les coordonnées des coachs (fausse si 004_contacts.sql n'est pas encore passé)
+    const { data: contacts } = admin ? { data: true } : await sb.rpc("voit_contacts");
     if (PAGE !== "admin" && PAGE !== "aide") {      // l'aide n'a besoin d'aucune donnée
       let facs, pub;
       try {
@@ -1827,6 +1857,7 @@ if (lien && PAR_NOM.has(lien)) ouvrir(lien, true);
     lance = true;
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
+    window.CC_CONTACTS = contacts === true;
     document.body.classList.toggle("cc-admin", !!admin);
     appliquerTheme((session.user.user_metadata || {}).theme);
     $("cc-qui").textContent = session.user.email;

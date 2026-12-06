@@ -260,7 +260,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     <form id="inviter">
       <label>E-mail<input id="i-mel" type="email" required placeholder="prenom.nom@exemple.fr"></label>
       <label>Note (facultatif)<input id="i-note" type="text" placeholder="ex. famille Dupont, coach du club"></label>
-      <label style="flex:0 1 140px">Rôle<select id="i-role"><option value="lecteur">Lecteur</option><option value="admin">Administrateur</option></select></label>
+      <label style="flex:0 1 180px">Rôle<select id="i-role"><option value="lecteur">Lecteur</option><option value="contacts">Lecteur + contacts</option><option value="admin">Administrateur</option></select></label>
       <button class="principal" type="submit">Envoyer l'invitation</button>
     </form>
     <p id="retour" role="status"></p>
@@ -283,6 +283,8 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const date = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
   const retour = (txt, ok) => { $("retour").textContent = txt; $("retour").className = ok ? "ok" : "err"; };
   let moi = null;
+  // rôles (004_contacts.sql) : « contacts » = lecteur qui voit aussi les coordonnées des coachs
+  const ROLES = { lecteur: "Lecteur", contacts: "Lecteur + contacts", admin: "Administrateur" };
 
   async function charger() {
     const [{ data: { user } }, { data, error }] = await Promise.all([sb.auth.getUser(), sb.rpc("acces_liste")]);
@@ -294,8 +296,8 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       return `<tr class="${a.actif ? "" : "coupe"}" data-id="${a.user_id}">
         <td>${esc(a.email)}${soi ? ' <span class="mot">(toi)</span>' : ""}</td>
         <td>${esc(a.note)}</td>
-        <td>${soi ? (a.role === "admin" ? "Administrateur" : "Lecteur")
-          : `<select data-role><option value="lecteur"${a.role === "lecteur" ? " selected" : ""}>Lecteur</option><option value="admin"${a.role === "admin" ? " selected" : ""}>Administrateur</option></select>`}</td>
+        <td>${soi ? esc(ROLES[a.role] || a.role)
+          : `<select data-role>${Object.entries(ROLES).map(([v, nom]) => `<option value="${v}"${a.role === v ? " selected" : ""}>${nom}</option>`).join("")}</select>`}</td>
         <td>${date(a.invite_le)} ${a.confirme ? "" : '<span class="pastille">en attente</span>'}</td>
         <td>${a.derniere_connexion ? date(a.derniere_connexion) : '<span class="mot">jamais</span>'}</td>
         <td>${soi ? '<span class="pastille ok">actif</span>'
@@ -467,11 +469,17 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     if (!t || t._complet) return;
     if (!charges.has(nom)) {
       if (attente) attente.insertAdjacentHTML("afterbegin", '<p class="cc-charge">Chargement de la fiche…</p>');
-      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom })])
-        .then(([f, r]) => {
+      // coordonnées du coach (004_contacts.sql) : seulement pour le rôle « contacts » ou l'admin ;
+      // une erreur sur ce seul appel ne doit pas empêcher la fiche de s'ouvrir.
+      const contact = window.CC_CONTACTS
+        ? Promise.resolve(sb.rpc("contact", { p_id: nom })).then(c => c.error ? null : c.data, () => null)
+        : Promise.resolve(null);
+      charges.set(nom, Promise.all([sb.rpc("fiche", { p_id: nom }), sb.rpc("roster", { p_id: nom }), contact])
+        .then(([f, r, c]) => {
           if (f.error || r.error) throw f.error || r.error;
           Object.assign(t, f.data || {});
           if (Array.isArray(r.data)) t.players = r.data;
+          t._contact = c || null;
           t._complet = true;
         }));
     }
@@ -493,6 +501,8 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const { data: ok, error } = await sb.rpc(PAGE === "admin" ? "est_admin" : "est_autorise");
     if (error || !ok) { montrer("refuse"); $("cc-refuse-mel").textContent = session.user.email; return; }
     const { data: admin } = PAGE === "admin" ? { data: true } : await sb.rpc("est_admin");
+    // rôle « Lecteur + contacts » : voit les coordonnées des coachs (fausse si 004_contacts.sql n'est pas encore passé)
+    const { data: contacts } = admin ? { data: true } : await sb.rpc("voit_contacts");
     if (PAGE !== "admin" && PAGE !== "aide") {      // l'aide n'a besoin d'aucune donnée
       let facs, pub;
       try {
@@ -513,6 +523,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     lance = true;
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
+    window.CC_CONTACTS = contacts === true;
     document.body.classList.toggle("cc-admin", !!admin);
     appliquerTheme((session.user.user_metadata || {}).theme);
     $("cc-qui").textContent = session.user.email;
