@@ -443,7 +443,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const nom = coach.split(/\s+/).pop() || "[NOM DU COACH]";
     const lot = lotDemande(f);
     let txt = m.corps.replace("[NOM DU COACH]", nom).replace("[DEMANDE selon le lot]", (m.demandes || {})[lot] || "[DEMANDE selon le lot]");
-    if (lot === "1") txt = txt.replace(/^- SAT: 1040\n/m, "");
+    // SAT gardé dans tous les lots (06/12/2026) : des JUCO le demandent dans leur formulaire de recrutement
     return txt.replace(/\[FAC\]/g, f.id);
   }
   const auteurV = a => !a ? "?" : a === "brouillon proposé" ? "proposée" : a === MOI.email ? "toi" : a.split("@")[0];
