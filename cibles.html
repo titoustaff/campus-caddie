@@ -522,7 +522,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       <div class="col-corps">${tri.map((c, i) => carte(c.fac_id, i + 1)).join("") || `<p class="vide-col">${lot ? "Glisse des facs ici." : "Ajoute des facs depuis l'Explorer avec 🎯."}</p>`}</div></section>`;
   }
   // ------------------------------------------------------------ fenêtre « lot » (remplace les prompt())
-  const IDEES = ["Coups de cœur ❤️", "Plein soleil ☀️", "Coups de poker 🃏", "Dans le budget 💰", "Valeurs sûres ✅", "Plan B 🛟"];
+  const IDEES = ["Coups de cœur ❤️", "Au soleil en D1 ☀️", "Coups de poker 🃏", "Dans le budget 💰", "Valeurs sûres ✅", "Plan B 🛟"];
   function fenetreLot(lot, suppr) {
     fermerLot();
     const coul0 = lot ? (lot.couleur || COULEURS[0]) : COULEURS[LOTS.length % COULEURS.length];
@@ -539,9 +539,9 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       <form class="fen" role="dialog" aria-modal="true" aria-labelledby="fl-titre" style="--c:${esc(coul0)}" id="fl-form">
         <div class="fen-bande"></div>
         <h2 id="fl-titre">${lot ? "Modifier le lot" : "Nouveau lot"}</h2>
-        <label class="f">Nom du lot<input id="fl-nom" maxlength="60" required value="${esc(lot ? lot.nom : "")}" placeholder="ex. Coups de cœur ❤️" autocomplete="off"></label>
+        <label class="f">Nom du lot<input id="fl-nom" maxlength="60" required value="${esc(lot ? lot.nom : "")}" placeholder="ex. Au soleil en D1 ☀️" autocomplete="off"></label>
         ${lot ? "" : `<div class="idees">${IDEES.filter(n => !LOTS.some(l => l.nom === n)).map(n => `<button type="button" class="idee" data-idee="${esc(n)}">${esc(n)}</button>`).join("")}</div>`}
-        <label class="f"><span>Note <span class="fac-opt">· facultatif</span></span><input id="fl-note" maxlength="140" value="${esc(lot ? lot.note || "" : "")}" placeholder="ex. les facs qui font rêver, à contacter en premier" autocomplete="off"></label>
+        <label class="f"><span>Note <span class="fac-opt">· facultatif</span></span><input id="fl-note" maxlength="140" value="${esc(lot ? lot.note || "" : "")}" placeholder="ex. JUCO D1 du Sud, budget ≤ 17 000 $" autocomplete="off"></label>
         <div class="f">Couleur<div class="nuancier" role="radiogroup" aria-label="Couleur du lot">${COULEURS.map(c =>
           `<button type="button" class="nuance" role="radio" aria-checked="${c === coul0}" data-nuance="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join("")}</div></div>
         <div class="apercu-lot"><span class="pastille-c"></span><b id="fl-apercu">${esc(lot ? lot.nom : "Nouveau lot")}</b><small>${nbFacs}</small></div>
