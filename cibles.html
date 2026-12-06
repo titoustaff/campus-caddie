@@ -620,13 +620,23 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
   }
 
   // ------------------------------------------------------------ dossier joueur
-  const CHAMPS = [["prenom", "Prénom"], ["nom", "Nom"], ["nationalite", "Nationalité (en anglais : French, Belgian…)"], ["promo", "Promotion (année du bac)"], ["rentree", "Rentrée visée (ex. Fall 2027)"],
-    ["club", "Club"], ["ville", "Région / ville (en anglais : near Montpellier, France)"], ["index", "Index"], ["moyenne", "Moyenne de score (sert à choisir la demande)"], ["budget", "Budget annuel en dollars (sert à choisir la demande)"], ["video", "Lien de la vidéo"]];
+  const CHAMPS = [["prenom", "Prénom"], ["nom", "Nom"], ["nationalite", "Nationalité (en anglais : French, Belgian…)"], ["promo", "Promotion (année du bac)"], ["rentree", "Rentrée visée"],
+    ["club", "Club"], ["ville", "Région / ville, à saisir en anglais (ex. near Montpellier, France)"], ["index", "Index"], ["moyenne", "Moyenne de score (sert à choisir la demande)"], ["budget", "Budget annuel en dollars (sert à choisir la demande)"], ["video", "Lien de la vidéo"]];
+  // promotion et rentrée : listes déroulantes (l'année en cours et les suivantes)
+  const AN = new Date().getFullYear();
+  const LISTES = {
+    promo: Array.from({ length: 6 }, (_, i) => String(AN - 1 + i)),
+    rentree: Array.from({ length: 5 }, (_, i) => AN + i).flatMap(a => [`Fall ${a}`, `Spring ${a + 1}`]),
+  };
+  function choix(k, val) {
+    const opts = LISTES[k].includes(val) || !val ? LISTES[k] : [val, ...LISTES[k]];   // une valeur ancienne reste choisie
+    return `<select data-d="${k}"><option value="">— choisir —</option>${opts.map(o => `<option${o === val ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  }
   function dossier() {
     const d = DOSSIER, sp = d.specialites || [];
     $("vue").innerHTML = entete("Mon dossier joueur", "Rempli une fois, il sert de tronc commun à tous les e-mails. Écris les textes en anglais.") + `
       <div class="form-dossier"><section class="carte">
-        <div class="rangee">${CHAMPS.map(([k, n]) => `<label class="f">${n}<input data-d="${k}" value="${esc(d[k])}"></label>`).join("")}</div>
+        <div class="rangee">${CHAMPS.map(([k, n]) => `<label class="f">${n}${LISTES[k] ? choix(k, d[k]) : `<input data-d="${k}" value="${esc(d[k])}">`}</label>`).join("")}</div>
         <label class="f">Phrase de présentation (variables possibles : {prenom} {nom} {nationalite} {ville} {club} {promo})<textarea data-d="intro" rows="2">${esc(d.intro || "My name is {prenom} {nom}. I am a {nationalite} golfer from {ville} ({club}), graduating from high school in June {promo}.")}</textarea></label>
         <label class="f">Ton projet, en une ou deux phrases<textarea data-d="presentation" rows="3" placeholder="Balancing tournament golf and demanding coursework has been tough… which is why combining daily golf development with a degree in … is my main goal.">${esc(d.presentation)}</textarea></label>
         <label class="f">Golf : une ligne par information (classements, index, victoires, résultats, équipe…)<textarea data-d="golf" rows="8">${esc(d.golf)}</textarea></label>
