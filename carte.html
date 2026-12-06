@@ -965,6 +965,8 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
   const ICI = location.origin + location.pathname;
   // arrivée par un lien d'invitation / de mot de passe oublié : lu AVANT que supabase-js ne nettoie l'adresse
   const ARRIVEE = /(?:^#|&)type=(invite|recovery)\b/.exec(location.hash)?.[1] || null;
+  // lien d'invitation ou de connexion déjà utilisé / expiré : Supabase revient avec #error=…&error_code=otp_expired
+  const LIEN_KO = /(?:^#|&)error(?:_code)?=/.test(location.hash) ? (/error_code=([^&]+)/.exec(location.hash)?.[1] || "erreur") : null;
   const sb = supabase.createClient(SB_URL, SB_CLE,
     { auth: { storageKey: "cc-auth", detectSessionInUrl: true, persistSession: true } });
   window.ccSb = sb;
@@ -1086,7 +1088,14 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
   let lance = false;
   async function demarrer(apresMdp) {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) return montrer("connexion");
+    if (!session) {
+      montrer("connexion");
+      if (LIEN_KO) {
+        history.replaceState(null, "", location.pathname);
+        dire("Ce lien n'est plus valable : il a déjà servi ou il a expiré. Indique ton e-mail ci-dessus et clique sur « Mot de passe oublié ? » : tu recevras un nouveau lien qui te fait choisir ton mot de passe.");
+      }
+      return;
+    }
     if (ARRIVEE && !apresMdp) return montrer("nouveau");   // invité / mot de passe oublié : il choisit son mot de passe
     if (lance) return;
     montrer("chargement");
