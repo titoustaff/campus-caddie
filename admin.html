@@ -268,7 +268,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   <section class="carte">
     <h2>Personnes invitées <span class="mot" id="compte"></span></h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>E-mail</th><th>Note</th><th>Rôle</th><th>Invitation</th><th>Dernière connexion</th><th>Accès</th></tr></thead>
+      <thead><tr><th>E-mail</th><th>Note</th><th>Rôle</th><th>Invitation</th><th title="Dernière page ouverte sur le site (ou, avant, dernière connexion par mot de passe)">Dernière visite</th><th>Accès</th></tr></thead>
       <tbody id="lignes"><tr><td colspan="6" class="mot">Chargement…</td></tr></tbody>
     </table></div>
   </section>
@@ -281,6 +281,13 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const date = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+  // dernière visite (008_visites.sql : chaque page ouverte) ou, à défaut, dernière connexion par mot de passe
+  const vu = a => {
+    const d = [a.derniere_visite, a.derniere_connexion].filter(Boolean).sort().pop();
+    if (!d) return '<span class="mot">jamais</span>';
+    const h = new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return `${date(d)} <span class="mot">${h}</span>`;
+  };
   const retour = (txt, ok) => { $("retour").textContent = txt; $("retour").className = ok ? "ok" : "err"; };
   let moi = null;
   // rôles (004_contacts.sql) : « contacts » = lecteur qui voit aussi les coordonnées des coachs
@@ -299,7 +306,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         <td>${soi ? esc(ROLES[a.role] || a.role)
           : `<select data-role>${Object.entries(ROLES).map(([v, nom]) => `<option value="${v}"${a.role === v ? " selected" : ""}>${nom}</option>`).join("")}</select>`}</td>
         <td>${date(a.invite_le)} ${a.confirme ? "" : '<span class="pastille">en attente</span>'}</td>
-        <td>${a.derniere_connexion ? date(a.derniere_connexion) : '<span class="mot">jamais</span>'}</td>
+        <td>${vu(a)}</td>
         <td>${soi ? '<span class="pastille ok">actif</span>'
           : `<span class="pastille ${a.actif ? "ok" : "non"}">${a.actif ? "actif" : "coupé"}</span>
              <button class="lien" data-bascule="${a.actif ? 0 : 1}">${a.actif ? "couper" : "rétablir"}</button>
@@ -570,6 +577,15 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       if (pub && pub.genere_le) $("cc-maj").textContent = "données du " + new Date(pub.genere_le).toLocaleDateString("fr-FR");
     }
     lance = true;
+    // « Dernière visite » de la page Accès (008_visites.sql) : au plus une fois toutes les 10 minutes ;
+    // sans effet (erreur ignorée) tant que le SQL n'est pas passé
+    try {
+      const cle = "cc-visite-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
+      if (Date.now() - avant > 600000) {
+        localStorage.setItem(cle, String(Date.now()));
+        Promise.resolve(sb.rpc("noter_visite")).catch(() => {});
+      }
+    } catch { /* stockage refusé : on n'insiste pas */ }
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
     window.CC_CONTACTS = contacts === true;

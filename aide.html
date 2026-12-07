@@ -605,6 +605,15 @@ if (location.hash) { const c = document.getElementById(location.hash.slice(1)); 
       if (pub && pub.genere_le) $("cc-maj").textContent = "données du " + new Date(pub.genere_le).toLocaleDateString("fr-FR");
     }
     lance = true;
+    // « Dernière visite » de la page Accès (008_visites.sql) : au plus une fois toutes les 10 minutes ;
+    // sans effet (erreur ignorée) tant que le SQL n'est pas passé
+    try {
+      const cle = "cc-visite-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
+      if (Date.now() - avant > 600000) {
+        localStorage.setItem(cle, String(Date.now()));
+        Promise.resolve(sb.rpc("noter_visite")).catch(() => {});
+      }
+    } catch { /* stockage refusé : on n'insiste pas */ }
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
     window.CC_CONTACTS = contacts === true;
