@@ -207,6 +207,7 @@ button{cursor:pointer}
 .ex-pop b{font-family:"Space Grotesk",sans-serif;font-size:16px;color:var(--accent)}
 .ex-pop .p{float:right;font-family:"Space Grotesk",sans-serif;font-size:18px;font-weight:700;color:var(--h5);margin-left:10px}
 .ex-pop p{margin:4px 0 8px;color:var(--muted)}
+.ex-pop .ex-pop-div{font-weight:700;color:var(--ink,inherit)}
 .ex-pop button{border:0;background:none;padding:6px 0;color:var(--accent);font-weight:600;text-decoration:underline}
 
 /* ---------- fiche ---------- */
@@ -1063,6 +1064,9 @@ function blocContact(t) {
 // ------------------------------------------------------------ règles (mêmes que la page Programmes)
 const DIVK = ["D1", "D2", "D3", "NAIA", "JUCO"];
 const divKey = t => t.juco ? "JUCO" : (["D1", "D2", "D3"].includes(t.division) ? t.division : "NAIA");
+// division exacte, courte : « NCAA D1 », « NJCAA D2 », « NAIA »… (la carte et la fiche la montrent tout de suite)
+const divCourt = t => { const d = t.division || ""; const m = d.match(/^NJCAA (I{1,3})$/);
+  return m ? "NJCAA D" + m[1].length : ["D1", "D2", "D3"].includes(d) ? "NCAA " + d : d || divKey(t); };
 const DIV_NOM = { D1: "NCAA Division I", D2: "NCAA Division II", D3: "NCAA Division III", NAIA: "NAIA", JUCO: "NJCAA · cursus 2 ans" };
 const AXES = [["golf", "Golf"], ["etudes", "Études"], ["securite", "Sécurité"], ["cadre", "Cadre de vie"]];
 const POIDS = { golf: 3, etudes: 3, securite: 2, cadre: 2 };
@@ -1296,7 +1300,7 @@ function badges(t, q) {
 }
 function sousTitre(t) {
   const n = (t.players || []).length;
-  return [divKey(t), [t.city, t.state].filter(Boolean).join(", "), n ? `${n} joueurs` : "", t.juco ? "cursus 2 ans" : ""].filter(Boolean).map(esc).join(" · ");
+  return [divCourt(t), [t.city, t.state].filter(Boolean).join(", "), n ? `${n} joueurs` : "", t.juco ? "cursus 2 ans" : ""].filter(Boolean).map(esc).join(" · ");
 }
 function carteFac(t, q) {
   const dans = SEL.has(t.name), vide = t.empty;
@@ -1389,11 +1393,11 @@ function initCarte() {
   map.addLayer(grappes);
   for (const t of DATA) {
     if (t.lat == null || t.lon == null) continue;
-    const m = L.marker([t.lat, t.lon], { icon: iconePoint(t), keyboard: false, title: t.name });
+    const m = L.marker([t.lat, t.lon], { icon: iconePoint(t), keyboard: false, title: t.name + " · " + divCourt(t) });
     m.on("click", () => {
       const g = noteGlobale(t);
       m.bindPopup(`<div class="ex-pop"><span class="p">${t.empty ? "—" : t.seniors || 0}</span><b>${esc(t.name)}</b>
-        <p>${esc(divKey(t))} · ${esc([t.city, t.state].filter(Boolean).join(", "))}${g ? " · note " + virg(g.n) : ""}<br>places 2027</p>
+        <p><span class="ex-pop-div">${esc(divCourt(t))}</span> · ${esc([t.city, t.state].filter(Boolean).join(", "))}${g ? " · note " + virg(g.n) : ""}<br>places 2027</p>
         <button type="button" data-pop="${esc(t.name)}">Voir la fiche →</button></div>`).openPopup();
     });
     MARQ.set(t.name, m);
@@ -1631,7 +1635,7 @@ function dessinerFiche(t) {
       <button type="button" class="ex-cible" id="fi-cible" aria-pressed="${CIBLES.has(t.name)}" title="${CIBLES.has(t.name) ? "Dans Mes cibles (cliquer pour retirer)" : "Ajouter à Mes cibles"}">🎯</button>
     </div>
     <div class="fi-corps" id="fi-corps">
-      <div><div class="fi-sur">${esc(DIV_NOM[divKey(t)] || t.division)}${t.conf ? " · " + esc(t.conf) : ""}</div>
+      <div><div class="fi-sur">${esc(divCourt(t))}${t.juco ? " · cursus 2 ans" : ""}${t.conf ? " · " + esc(t.conf) : ""}</div>
         <h2 id="fi-nom" tabindex="-1">${esc(t.name)}</h2>
         <div class="fi-lieu">${[[t.city, t.state].filter(Boolean).join(", "), t.size ? `environ ${fmt(t.size)} étudiants` : "", t.coach ? `coach ${t.coach}` : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
       <div class="fi-chiffres">
