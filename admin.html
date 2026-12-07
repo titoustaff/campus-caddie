@@ -272,6 +272,12 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       <tbody id="lignes"><tr><td colspan="6" class="mot">Chargement…</td></tr></tbody>
     </table></div>
   </section>
+  <section class="carte" id="audience">
+    <h2>Audience <label class="mot" style="font-weight:400;font-size:.85rem;margin-left:8px">sur
+      <select id="aud-jours"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="180">180 jours</option></select></label></h2>
+    <p class="mot" style="margin-top:-4px">Pages ouvertes par les personnes connectées. Le lieu est le fuseau horaire de leur navigateur : pas d'adresse IP, pas de position précise. Historique gardé 180 jours.</p>
+    <div id="aud-corps"><p class="mot">Chargement…</p></div>
+  </section>
 </main>
 <script type="text/plain" id="cc-app">
 /* admin.js */
@@ -364,6 +370,38 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   });
 
   charger();
+
+  // ------------------------------------------------------------ audience (009_audience.sql)
+  const PAGES = { explorer: "Explorer", cibles: "Mes cibles", liste: "Programmes", carte: "Carte", fieldlevel: "FieldLevel",
+                  aide: "Aide", suivi: "Suivi", admin: "Accès" };
+  const lieu = f => { if (!f) return "?"; const p = f.split("/"); return p.length > 1 ? `${p[p.length - 1].replace(/_/g, " ")} <span class="mot">(${esc(p[0])})</span>` : esc(f); };
+  const heure = d => `${date(d)} <span class="mot">${new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>`;
+  const compter = (xs, f) => { const m = new Map(); xs.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+  const top = (xs, f, n = 3, fmt = esc) => compter(xs, f).slice(0, n).map(([k, c]) => `${fmt(k)} <span class="mot">×${c}</span>`).join(", ") || '<span class="mot">—</span>';
+  async function audience() {
+    const corps = $("aud-corps");
+    const { data, error } = await sb.rpc("audience", { p_jours: +$("aud-jours").value });
+    if (error) { corps.innerHTML = `<p class="mot">Audience indisponible : passer <b>base/sql/009_audience.sql</b> dans Supabase (${esc(error.message)}).</p>`; return; }
+    if (!data.length) { corps.innerHTML = '<p class="mot">Aucune visite enregistrée sur cette période.</p>'; return; }
+    const parQui = compter(data, v => v.email).map(([email]) => data.filter(v => v.email === email));
+    const jours = v => new Set(v.map(x => x.quand.slice(0, 10))).size;
+    corps.innerHTML = `
+      <h3 style="margin:14px 0 6px;font-size:1rem">Par personne</h3>
+      <div class="tablewrap"><table><thead><tr><th>Personne</th><th>Pages vues</th><th>Jours actifs</th><th>Dernière</th><th>Pages</th><th>Fiches ouvertes</th><th>Appareils</th><th>Lieu (fuseau)</th></tr></thead><tbody>
+      ${parQui.map(v => `<tr><td>${esc(v[0].note || v[0].email || "?")}<br><span class="mot">${esc(v[0].email || "")}</span></td><td>${v.length}</td><td>${jours(v)}</td><td>${heure(v[0].quand)}</td>
+        <td>${top(v, x => PAGES[x.page] || x.page)}</td><td>${top(v, x => x.fac)}</td>
+        <td>${top(v, x => x.appareil && `${x.appareil} · ${x.systeme} · ${x.navigateur}`, 2)}</td><td>${top(v, x => x.fuseau, 2, lieu)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <h3 style="margin:18px 0 6px;font-size:1rem">Pages les plus vues</h3>
+      <p>${compter(data, v => PAGES[v.page] || v.page).map(([k, c]) => `<b>${esc(k)}</b> ${c}`).join(" · ")}</p>
+      <h3 style="margin:18px 0 6px;font-size:1rem">Dernières visites <span class="mot">(100 au plus)</span></h3>
+      <div class="tablewrap"><table><thead><tr><th>Quand</th><th>Personne</th><th>Page</th><th>Fac</th><th>Appareil</th><th>Lieu</th></tr></thead><tbody>
+      ${data.slice(0, 100).map(v => `<tr><td>${heure(v.quand)}</td><td>${esc(v.note || v.email || "?")}</td><td>${esc(PAGES[v.page] || v.page)}</td>
+        <td>${esc(v.fac || "")}</td><td>${esc([v.appareil, v.systeme, v.navigateur].filter(Boolean).join(" · "))}</td><td>${lieu(v.fuseau)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  $("aud-jours").addEventListener("change", audience);
+  audience();
 })();
 
 </script>
@@ -586,6 +624,23 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         Promise.resolve(sb.rpc("noter_visite")).catch(() => {});
       }
     } catch { /* stockage refusé : on n'insiste pas */ }
+    // Audience (009_audience.sql) : une ligne par page ouverte, et par fiche de fac ouverte (#fac=…).
+    // Ni adresse IP ni position : le « lieu » est le fuseau horaire du navigateur. Erreurs ignorées.
+    const ua = navigator.userAgent || "";
+    const appareil = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "tablette" : /Mobi|iPhone|Android/i.test(ua) ? "téléphone" : "ordinateur";
+    const systeme = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "autre";
+    const navigateur = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "autre";
+    let fuseau = null; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { /* ancien navigateur */ }
+    let derniereVue = "";
+    const noterVue = () => {
+      const m = /(?:^#|&)fac=([^&]+)/.exec(location.hash); let fac = null;
+      if (m) { try { fac = decodeURIComponent(m[1].replace(/\+/g, " ")).slice(0, 200); } catch { fac = null; } }
+      const cle = PAGE + "|" + (fac || ""); if (cle === derniereVue) return; derniereVue = cle;
+      Promise.resolve(sb.from("visites").insert({ user_id: session.user.id, page: PAGE, fac, appareil, systeme, navigateur, fuseau,
+        langue: (navigator.language || "").slice(0, 20) || null })).catch(() => {});
+    };
+    noterVue();
+    window.addEventListener("hashchange", noterVue);
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
     window.CC_CONTACTS = contacts === true;

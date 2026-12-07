@@ -1820,6 +1820,23 @@ lienLu=true; if(facDemandee) ouvrirFac(facDemandee); else ecrireLien();
         Promise.resolve(sb.rpc("noter_visite")).catch(() => {});
       }
     } catch { /* stockage refusé : on n'insiste pas */ }
+    // Audience (009_audience.sql) : une ligne par page ouverte, et par fiche de fac ouverte (#fac=…).
+    // Ni adresse IP ni position : le « lieu » est le fuseau horaire du navigateur. Erreurs ignorées.
+    const ua = navigator.userAgent || "";
+    const appareil = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ? "tablette" : /Mobi|iPhone|Android/i.test(ua) ? "téléphone" : "ordinateur";
+    const systeme = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "autre";
+    const navigateur = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "autre";
+    let fuseau = null; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { /* ancien navigateur */ }
+    let derniereVue = "";
+    const noterVue = () => {
+      const m = /(?:^#|&)fac=([^&]+)/.exec(location.hash); let fac = null;
+      if (m) { try { fac = decodeURIComponent(m[1].replace(/\+/g, " ")).slice(0, 200); } catch { fac = null; } }
+      const cle = PAGE + "|" + (fac || ""); if (cle === derniereVue) return; derniereVue = cle;
+      Promise.resolve(sb.from("visites").insert({ user_id: session.user.id, page: PAGE, fac, appareil, systeme, navigateur, fuseau,
+        langue: (navigator.language || "").slice(0, 20) || null })).catch(() => {});
+    };
+    noterVue();
+    window.addEventListener("hashchange", noterVue);
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
     window.CC_CONTACTS = contacts === true;
