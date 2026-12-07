@@ -2116,12 +2116,16 @@ chargerCibles();
     const systeme = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "autre";
     const navigateur = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "autre";
     let fuseau = null; try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { /* ancien navigateur */ }
+    let appareilId = null;      // identifiant au hasard, gardé par ce navigateur : compte les appareils d'un compte
+    try { appareilId = localStorage.getItem("cc-appareil");
+      if (!appareilId) { appareilId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 12); localStorage.setItem("cc-appareil", appareilId); }
+    } catch { /* stockage refusé */ }
     let derniereVue = "";
     const noterVue = () => {
       const m = /(?:^#|&)fac=([^&]+)/.exec(location.hash); let fac = null;
       if (m) { try { fac = decodeURIComponent(m[1].replace(/\+/g, " ")).slice(0, 200); } catch { fac = null; } }
       const cle = PAGE + "|" + (fac || ""); if (cle === derniereVue) return; derniereVue = cle;
-      Promise.resolve(sb.from("visites").insert({ user_id: session.user.id, page: PAGE, fac, appareil, systeme, navigateur, fuseau,
+      Promise.resolve(sb.from("visites").insert({ user_id: session.user.id, page: PAGE, fac, appareil, systeme, navigateur, fuseau, appareil_id: appareilId,
         langue: (navigator.language || "").slice(0, 20) || null })).catch(() => {});
     };
     noterVue();
