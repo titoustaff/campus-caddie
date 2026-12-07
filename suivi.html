@@ -502,7 +502,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         <label class="f">Objet<input id="m-objet" value="${esc(objet)}"></label>
         <label class="f">Message<textarea id="m-corps">${esc(corps)}</textarea></label>
         <div class="rangee"><button class="btn" id="copier">Copier le message</button>
-          ${mail ? `<a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Ouvrir dans la messagerie</a>` : ""}
+          ${mail ? `<a class="btn prim" id="ouvrir-gmail" href="https://mail.google.com/mail/" target="_blank" rel="noopener" title="Ouvre un nouveau message Gmail déjà rempli (adresse, objet, texte) : relis-le et clique sur Envoyer, puis reviens ici « Marquer comme envoyé »">✉️ Écrire dans Gmail</a><a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Autre messagerie</a>` : ""}
           <button class="btn" id="nouvelle-version">Enregistrer comme nouvelle version</button>
           <label class="f" style="flex:0 1 150px">Envoyé le<input type="date" id="m-date" value="${esc(s.date_envoi || auj())}"></label>
           <button class="btn prim" id="envoye">${s.date_envoi ? "Mettre à jour l'envoi" : "✓ Marquer comme envoyé"}</button><span class="ok" id="ok-msg"></span></div>
@@ -537,6 +537,9 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         <div class="rangee"><button class="btn" id="ajouter">Ajouter</button></div>
         <div>${jr.map(e => `<div class="entree"><span>${jour(e.date)}</span><span class="t">${esc(TYPES[e.type] || e.type)}</span><p>${esc(e.resume)}${e.par && e.par !== MOI.email ? `\n<span class="mot">par ${esc(e.par)}</span>` : ""}</p><button class="suppr" data-suppr="${e.id}" title="Supprimer">×</button></div>`).join("") || '<p class="mot">Aucun échange pour l\'instant.</p>'}</div></section>
     </div></div>`;
+    { const g = $("ouvrir-gmail");      // Gmail web : nouveau message rempli (rien n'est envoyé sans clic sur Envoyer)
+      if (g) g.addEventListener("click", () => { g.href = "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=" + encodeURIComponent(mail)
+        + "&su=" + encodeURIComponent($("m-objet").value) + "&body=" + encodeURIComponent($("m-corps").value); }); }
     ["o-sport", "o-aca", "o-autre"].forEach(i => $(i).addEventListener("input", () => {
       const v = k => montant($(k).value) || 0;
       $("o-reste").textContent = f.cout == null ? "—" : fmt(f.cout - v("o-sport") - v("o-aca") - v("o-autre"));
