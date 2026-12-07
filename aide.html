@@ -634,6 +634,14 @@ if (location.hash) { const c = document.getElementById(location.hash.slice(1)); 
         langue: (navigator.language || "").slice(0, 20) || null })).catch(() => {});
     };
     noterVue();
+    // Ville de connexion (010_lieux.sql + fonction Edge « lieu ») : au plus toutes les 30 min par appareil.
+    try {
+      const cle = "cc-lieu-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
+      if (Date.now() - avant > 1800000) {
+        localStorage.setItem(cle, String(Date.now()));
+        Promise.resolve(sb.functions.invoke("lieu", { body: { appareil_id: appareilId } })).catch(() => {});
+      }
+    } catch { /* stockage refusé */ }
     window.addEventListener("hashchange", noterVue);
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;

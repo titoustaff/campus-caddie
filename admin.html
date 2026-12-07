@@ -276,7 +276,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   <section class="carte" id="audience">
     <h2>Audience <label class="mot" style="font-weight:400;font-size:.85rem;margin-left:8px">sur
       <select id="aud-jours"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option><option value="180">180 jours</option></select></label></h2>
-    <p class="mot" style="margin-top:-4px">Pages ouvertes par les personnes connectées. Le lieu est le fuseau horaire de leur navigateur : pas d'adresse IP, pas de position précise. Historique gardé 180 jours.</p>
+    <p class="mot" style="margin-top:-4px">Pages ouvertes par les personnes connectées. La ville vient de l'adresse IP (lue par le serveur, envoyée au service de localisation DB-IP, jamais enregistrée) : fiable sur une box, approximative sur un réseau mobile ou derrière un VPN. Historique gardé 180 jours.</p>
     <div id="aud-corps"><p class="mot">Chargement…</p></div>
   </section>
 </main>
@@ -381,7 +381,9 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const top = (xs, f, n = 3, fmt = esc) => compter(xs, f).slice(0, n).map(([k, c]) => `${fmt(k)} <span class="mot">×${c}</span>`).join(", ") || '<span class="mot">—</span>';
   async function audience() {
     const corps = $("aud-corps");
-    const { data, error } = await sb.rpc("audience", { p_jours: +$("aud-jours").value });
+    const [{ data, error }, { data: lx, error: lerr }] = await Promise.all([
+      sb.rpc("audience", { p_jours: +$("aud-jours").value }), sb.rpc("lieux_liste", { p_jours: +$("aud-jours").value })]);
+    const LIEUX = lerr ? null : (lx || []);
     if (error) { corps.innerHTML = `<p class="mot">Audience indisponible : passer <b>base/sql/009_audience.sql</b> dans Supabase (${esc(error.message)}).</p>`; return; }
     if (!data.length) { corps.innerHTML = '<p class="mot">Aucune visite enregistrée sur cette période.</p>'; return; }
     const parQui = compter(data, v => v.email).map(([email]) => data.filter(v => v.email === email));
@@ -391,18 +393,22 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       const ids = new Set(v.map(x => x.appareil_id).filter(Boolean)), fus = new Set(v.map(x => x.fuseau).filter(Boolean));
       let croise = 0; const t = v.filter(x => x.appareil_id).map(x => [Date.parse(x.quand), x.appareil_id]).sort((a, b) => a[0] - b[0]);
       for (let i = 1; i < t.length; i++) if (t[i][1] !== t[i - 1][1] && t[i][0] - t[i - 1][0] < 3600000) croise++;
-      const alerte = ids.size >= 3 || fus.size >= 2 || croise > 0;
+      // villes vues par l'adresse IP (fonction « lieu ») : deux villes ou plus = à regarder
+      const lv = LIEUX ? LIEUX.filter(l => l.email === v[0].email) : [];
+      const villes = compter(lv, l => l.ville ? `${l.ville}${l.pays && l.pays !== "France" ? " (" + l.pays + ")" : ""}` : (l.pays || null));
+      const alerte = ids.size >= 3 || fus.size >= 2 || croise > 0 || villes.length >= 2;
       return `<b class="${alerte ? "alerte" : ""}">${ids.size || "?"} appareil${ids.size > 1 ? "s" : ""}</b>`
+        + (villes.length >= 2 ? `<br><span class="alerte">${villes.length} villes : ${villes.map(([k]) => esc(k)).join(", ")}</span>` : "")
         + (fus.size >= 2 ? `<br><span class="alerte">${fus.size} fuseaux différents</span>` : "")
         + (croise ? `<br><span class="alerte">${croise} passage${croise > 1 ? "s" : ""} d'un appareil à l'autre en moins d'1 h</span>` : "")
         + (alerte ? "" : '<br><span class="mot">rien d\'anormal</span>');
     };
     corps.innerHTML = `
       <h3 style="margin:14px 0 6px;font-size:1rem">Par personne</h3>
-      <div class="tablewrap"><table><thead><tr><th>Personne</th><th>Pages vues</th><th>Jours actifs</th><th>Dernière</th><th>Pages</th><th>Fiches ouvertes</th><th>Compte partagé ?</th><th>Appareils</th><th>Lieu (fuseau)</th></tr></thead><tbody>
+      <div class="tablewrap"><table><thead><tr><th>Personne</th><th>Pages vues</th><th>Jours actifs</th><th>Dernière</th><th>Pages</th><th>Fiches ouvertes</th><th>Compte partagé ?</th><th>Appareils</th><th>Villes (adresse IP)</th><th>Fuseau</th></tr></thead><tbody>
       ${parQui.map(v => `<tr><td>${esc(v[0].note || v[0].email || "?")}<br><span class="mot">${esc(v[0].email || "")}</span></td><td>${v.length}</td><td>${jours(v)}</td><td>${heure(v[0].quand)}</td>
         <td>${top(v, x => PAGES[x.page] || x.page)}</td><td>${top(v, x => x.fac)}</td>
-        <td>${signes(v)}</td><td>${top(v, x => x.appareil && `${x.appareil} · ${x.systeme} · ${x.navigateur}`, 3)}</td><td>${top(v, x => x.fuseau, 2, lieu)}</td></tr>`).join("")}
+        <td>${signes(v)}</td><td>${top(v, x => x.appareil && `${x.appareil} · ${x.systeme} · ${x.navigateur}`, 3)}</td><td>${LIEUX == null ? '<span class="mot">à activer (010_lieux.sql + fonction « lieu »)</span>' : top(LIEUX.filter(l => l.email === v[0].email), l => l.ville ? `${l.ville}, ${l.pays || "?"}` : l.pays, 4)}</td><td>${top(v, x => x.fuseau, 2, lieu)}</td></tr>`).join("")}
       </tbody></table></div>
       <h3 style="margin:18px 0 6px;font-size:1rem">Pages les plus vues</h3>
       <p>${compter(data, v => PAGES[v.page] || v.page).map(([k, c]) => `<b>${esc(k)}</b> ${c}`).join(" · ")}</p>
@@ -656,6 +662,14 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         langue: (navigator.language || "").slice(0, 20) || null })).catch(() => {});
     };
     noterVue();
+    // Ville de connexion (010_lieux.sql + fonction Edge « lieu ») : au plus toutes les 30 min par appareil.
+    try {
+      const cle = "cc-lieu-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
+      if (Date.now() - avant > 1800000) {
+        localStorage.setItem(cle, String(Date.now()));
+        Promise.resolve(sb.functions.invoke("lieu", { body: { appareil_id: appareilId } })).catch(() => {});
+      }
+    } catch { /* stockage refusé */ }
     window.addEventListener("hashchange", noterVue);
     window.CC_USER = session.user;          // Explorer : profil et sélection gardés dans le compte
     window.CC_ADMIN = !!admin;
