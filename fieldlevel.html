@@ -1205,6 +1205,9 @@ function joueursTrouves(t, q) { return (t.players || []).filter(p => sansAcc(p.n
 function filtrer(avecZone = true) {
   const q = sansAcc(S.q.trim());
   return DATA.filter(t => {
+    // la fac ouverte (lien « Fiche de la fac », clic) reste affichée quels que soient les filtres :
+    // sinon un filtre (budget…) la refermait aussitôt et on retombait sur la carte
+    if (t.name === FAC) return true;
     if (!S.divs.has(divKey(t))) return false;
     if (S.sel && !SEL.has(t.name)) return false;
     if (S.places && !(t.seniors > 0)) return false;
