@@ -1013,7 +1013,7 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
     if (error) return dire("Impossible d'enregistrer ce mot de passe : " + error.message);
     demarrer(true);
   });
-  $("cc-sortir").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+  $("cc-sortir").addEventListener("click", async () => { await cacheVider(); await sb.auth.signOut(); location.reload(); });
 
   // ------------------------------------------------------------ menu du compte, thème
   const menu = $("cc-menu"), boutonCompte = $("cc-compte-btn");
@@ -1045,14 +1045,49 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
   });
 
   // ------------------------------------------------------------ données
+  // pages de 1 000 facs demandées 3 par 3 en parallèle (au lieu d'une après l'autre)
   async function toutesLesFacs() {
     const out = [];
-    for (let debut = 0; ; debut += 1000) {
-      const { data, error } = await sb.from("facs").select("liste").order("id").range(debut, debut + 999);
-      if (error) throw error;
-      out.push(...data.map(r => r.liste));
-      if (data.length < 1000) return out.sort((a, b) => (a._ordre ?? 0) - (b._ordre ?? 0));   // ordre de l'export
+    for (let debut = 0; ; debut += 3000) {
+      const pages = await Promise.all([0, 1000, 2000].map(d =>
+        sb.from("facs").select("liste").order("id").range(debut + d, debut + d + 999)));
+      for (const { data, error } of pages) {
+        if (error) throw error;
+        out.push(...data.map(r => r.liste));
+        if (data.length < 1000) return out.sort((a, b) => (a._ordre ?? 0) - (b._ordre ?? 0));   // ordre de l'export
+      }
     }
+  }
+
+  // Copie de la liste dans le navigateur (IndexedDB), pour ne pas retélécharger ~3 Mo à chaque page.
+  // Elle n'est réutilisée que pour le même compte ET la même publication (publication.pousse_le) :
+  // un nouvel envoi de pousser.py la remplace. Vidée à la déconnexion. En cas d'échec : on télécharge.
+  const CACHE = "cc-cache";
+  const idb = () => new Promise((ok, ko) => {
+    const r = indexedDB.open(CACHE, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("k");
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+  async function cacheLire(cle) {
+    try { const db = await idb();
+      return await new Promise(ok => { const q = db.transaction("k").objectStore("k").get(cle);
+        q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+    } catch { return null; }
+  }
+  async function cacheEcrire(cle, val) {
+    try { const db = await idb(); db.transaction("k", "readwrite").objectStore("k").put(val, cle); } catch { /* stockage refusé */ }
+  }
+  function cacheVider() {
+    return new Promise(ok => { try { const r = indexedDB.deleteDatabase(CACHE); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
+  }
+  async function facsEnCache(uid, version) {
+    if (version) {
+      const c = await cacheLire("facs");
+      if (c && c.uid === uid && c.version === version && Array.isArray(c.facs) && c.facs.length) return c.facs;
+    }
+    const facs = await toutesLesFacs();
+    if (version) cacheEcrire("facs", { uid, version, facs });
+    return facs;
   }
 
   // fiche + roster d'une fac, chargés une seule fois à sa première ouverture ; puis apres(t) la redessine.
@@ -1099,15 +1134,20 @@ window.addEventListener('hashchange',()=>{lireLien();draw();if(facDemandee)ouvri
     if (ARRIVEE && !apresMdp) return montrer("nouveau");   // invité / mot de passe oublié : il choisit son mot de passe
     if (lance) return;
     montrer("chargement");
-    const { data: ok, error } = await sb.rpc(PAGE === "admin" ? "est_admin" : PAGE === "suivi" ? "voit_contacts" : "est_autorise");
+    // les trois droits sont demandés en même temps (avant : l'un après l'autre)
+    const [{ data: ok, error }, { data: estAdmin }, { data: voit }] = await Promise.all([
+      sb.rpc(PAGE === "admin" ? "est_admin" : PAGE === "suivi" ? "voit_contacts" : "est_autorise"),
+      PAGE === "admin" ? { data: true } : sb.rpc("est_admin"),
+      sb.rpc("voit_contacts")]);
     if (error || !ok) { montrer("refuse"); $("cc-refuse-mel").textContent = session.user.email; return; }
-    const { data: admin } = PAGE === "admin" ? { data: true } : await sb.rpc("est_admin");
+    const admin = estAdmin;
     // rôle « Lecteur + contacts » : voit les coordonnées des coachs (fausse si 004_contacts.sql n'est pas encore passé)
-    const { data: contacts } = admin ? { data: true } : await sb.rpc("voit_contacts");
+    const contacts = admin ? true : voit;
     if (PAGE !== "admin" && PAGE !== "aide") {      // l'aide n'a besoin d'aucune donnée
       let facs, pub;
       try {
-        [facs, { data: pub }] = await Promise.all([toutesLesFacs(), sb.from("publication").select("*").maybeSingle()]);
+        ({ data: pub } = await sb.from("publication").select("*").maybeSingle());
+        facs = await facsEnCache(session.user.id, pub && (pub.pousse_le || pub.genere_le));
       } catch (e) {
         montrer("connexion"); return dire("Chargement impossible : " + (e.message || e));
       }
