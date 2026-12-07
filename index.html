@@ -1326,7 +1326,7 @@ function render(){
       <td class="hide-sm hide-md">${t.roster_url?`<a class="src" href="${t.roster_url}" target="_blank" rel="noopener">roster ↗</a>`:'<span title="Programme entré par le référentiel NJCAA : l\'URL de son roster reste à trouver — docs/missing-njcaa.md">—</span>'}</td>
     </tr>
     <tr class="detail" hidden><td colspan="18"><div class="dbox">
-      ${blocFac(t)}</div></td></tr>`;
+      </div></td></tr>`;
   }).join('');
   emptyEl.hidden=r.length>0; document.querySelector('.tablewrap').style.display=r.length?'':'none';
   // ligne récap dynamique du filtre courant
@@ -1376,7 +1376,7 @@ rowsEl.addEventListener('click',e=>{const b=e.target.closest('.team-btn');
   if(!b||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
   const tr=b.closest('tr.main'),det=tr.nextElementSibling;const open=det.hidden;
-  det.hidden=!open;if(open&&window.ccCharger)ccCharger(b.dataset.nom,t=>{const x=det.querySelector('.dbox');if(x)x.innerHTML=blocFac(t);},det.querySelector('.dbox'));b.setAttribute('aria-expanded',open);tr.classList.toggle('open',open);});
+  det.hidden=!open;if(open){const t0=DATA.find(x=>x.name===b.dataset.nom),x0=det.querySelector('.dbox');if(t0&&x0)x0.innerHTML=blocFac(t0);}if(open&&window.ccCharger)ccCharger(b.dataset.nom,t=>{const x=det.querySelector('.dbox');if(x)x.innerHTML=blocFac(t);},det.querySelector('.dbox'));b.setAttribute('aria-expanded',open);tr.classList.toggle('open',open);});
 // divisions affichées : cases à cocher, mémorisées (partagées avec la carte)
 /*FILTRES-COMMUNS-JS:DEBUT — repris tel quel par la carte, qui définit render() pour se redessiner */
 // les facs retenues par les filtres (liste ET carte : mêmes critères, même code)
