@@ -478,14 +478,13 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const budget = montant(D("budget")), moy = parseFloat(D("moyenne").replace(",", ".")), cout = t.prix ? t.prix.tot : null;
     const fort = t.team_avg && isFinite(moy) && t.team_avg < moy - 2;
     if (budget && cout && cout > budget) {
-      const aide = Math.ceil((cout - budget) / 500) * 500;
       return cout - budget > budget * 0.5
-        ? `Our family budget is limited (around $${budget.toLocaleString("en-US")} per year), so I wanted to ask whether athletic and/or academic aid could be available for an international student for ${D("rentree") || "next fall"}.`
-        : `My family can cover most of the cost of attendance (around $${budget.toLocaleString("en-US")} per year). Would athletic or academic aid of around $${aide.toLocaleString("en-US")} per year be possible for an international student for ${D("rentree") || "next fall"}?`;
+        ? `Our family budget is limited, so I wanted to ask two things: the official cost of a full academic year for an international student (tuition and fees, housing and meals, and health insurance), and whether athletic and/or academic aid could be available for an international student for ${D("rentree") || "next fall"}.`
+        : `My family can cover a large part of the cost. Could you tell me the official cost of a full academic year for an international student (tuition and fees, housing and meals, and health insurance), and whether any athletic or academic aid would be available for ${D("rentree") || "next fall"}?`;
     }
-    if (fort) return `My family is able to cover my college costs. I know your team is very strong and that I would have to earn my place in the lineup, which is exactly the challenge I am looking for. Would there be room for me on your roster for ${D("rentree") || "next fall"}?`;
-    if ((t.seniors || 0) === 0 && !t.empty) return `My family is able to cover my college costs, so what I am looking for is a place on your team and the chance to keep improving. Would you have room for one more player in ${D("rentree") || "next fall"}?`;
-    return `My family is able to cover my college costs, so what I am looking for is a place on your team and the chance to keep improving. Would you have a spot available for ${D("rentree") || "next fall"}?`;
+    if (fort) return `My family is planning to fund my studies. Could you tell me the official cost of a full academic year for an international student (tuition and fees, housing and meals, and health insurance)? I know your team is very strong and that I would have to earn my place in the lineup, which is exactly the challenge I am looking for. Would there be room for me on your roster for ${D("rentree") || "next fall"}?`;
+    if ((t.seniors || 0) === 0 && !t.empty) return `My family is planning to fund my studies. Could you tell me the official cost of a full academic year for an international student (tuition and fees, housing and meals, and health insurance)? Above all, what I am looking for is a place on your team and the chance to keep improving. Would you have room for one more player in ${D("rentree") || "next fall"}?`;
+    return `My family is planning to fund my studies. Could you tell me the official cost of a full academic year for an international student (tuition and fees, housing and meals, and health insurance)? Above all, what I am looking for is a place on your team and the chance to keep improving. Would you have a spot available for ${D("rentree") || "next fall"}?`;
   }
   const lignes = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => x.startsWith("- ") ? x : "- " + x).join("\n");
   function trancheCommune() {
