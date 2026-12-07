@@ -1215,7 +1215,8 @@ function filtrer(avecZone = true) {
     if (S.st && t.state !== S.st) return false;
     if (S.note !== "") { const g = gNote(t); if (g == null || g < +S.note) return false; }
     if (S.niveaux.size && MON_SCORE != null) { const n = niveau(t); if (!n || !S.niveaux.has(n.k)) return false; }
-    if (S.dansBudget && MON_BUDGET != null) { const p = prixTot(t); if (p == null || p > plafond()) return false; }
+    // une fac cherchée par son nom s'affiche toujours, même au-dessus du budget (sinon on la croit absente)
+    if (S.dansBudget && MON_BUDGET != null && !(q && sansAcc(t.name).includes(q))) { const p = prixTot(t); if (p == null || p > plafond()) return false; }
     if (S.domaine && MES_SPECS.size && !domaine(t) && !transfertJuco(t)) return false;
     if (avecZone && S.zone && !(t.lat != null && S.zone.contains([t.lat, t.lon]))) return false;
     if (q) {
