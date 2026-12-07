@@ -1157,10 +1157,11 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     noterVue();
     // Ville de connexion (010_lieux.sql + fonction Edge « lieu ») : au plus toutes les 30 min par appareil.
     try {
-      const cle = "cc-lieu-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
+      const cle = "cc-lieu2-" + session.user.id, avant = +localStorage.getItem(cle) || 0;
       if (Date.now() - avant > 1800000) {
-        localStorage.setItem(cle, String(Date.now()));
-        Promise.resolve(sb.functions.invoke("lieu", { body: { appareil_id: appareilId } })).catch(() => {});
+        // l'heure n'est retenue qu'après une réussite : un échec est retenté à la page suivante
+        Promise.resolve(sb.functions.invoke("lieu", { body: { appareil_id: appareilId } }))
+          .then(r => { if (r && !r.error && r.data && r.data.ok) localStorage.setItem(cle, String(Date.now())); }).catch(() => {});
       }
     } catch { /* stockage refusé */ }
     window.addEventListener("hashchange", noterVue);
