@@ -70,6 +70,14 @@ tr.clic:hover td{background:var(--panel2)}
 .v{font-weight:700;color:var(--muted);white-space:nowrap;font-size:.8rem}
 .v1{color:var(--accent)}
 .retard{color:var(--h5);font-weight:700}
+.nonlu{display:inline-block;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--h5) 16%,transparent);color:var(--h5);font-weight:700;font-size:.78rem;text-decoration:none}
+.reponses-gmail{border-left:4px solid var(--h5)}
+.reponses-gmail h2 small{font-weight:400;color:var(--muted);font-size:.8rem}
+.rg-facs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rg-facs .nonlu{font-size:.85rem;padding:3px 10px}
+.rg-actions{display:flex;flex-direction:column;gap:4px}
+.gm-nonlu{background:color-mix(in srgb,var(--h5) 7%,transparent)}
+.gm-envoi p{color:var(--muted)}
 details.lot>summary{cursor:pointer;list-style:none}
 details.lot>summary::-webkit-details-marker{display:none}
 details.lot>summary h2::before{content:"▸";color:var(--muted);display:inline-block;transition:transform .15s}
@@ -429,22 +437,40 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   let QUI = ADMIN ? (lire("cc-cibles-qui") || MOI.id) : MOI.id;
   let VUE = lire("cc-cibles-vue") === "icones" ? "icones" : "liste";   // liste par défaut      // affichage : icônes (tableau de lots) ou liste
   let TRI = { col: "rang", sens: 1 };
-  let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map();
+  let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map(), NONLUS = new Map(), SANS_FAC = [];
   let VERS = [], COURANTE = null, MODIFIE = false, GLISSE = null;
 
   // ------------------------------------------------------------ données
   async function charger() {
-    const [l, c, s, d, v] = await Promise.all([
+    const [l, c, s, d, v, g] = await Promise.all([
       sb.from("lots_cibles").select("*").eq("user_id", QUI).order("ordre"),
       sb.from("mes_cibles").select("*").eq("user_id", QUI),
       sb.from("suivi").select("*").eq("user_id", QUI),
       sb.from("dossier_joueur").select("*").eq("user_id", QUI).maybeSingle(),
       sb.from("versions_message").select("fac_id").eq("user_id", QUI),
+      sb.from("gmail_messages").select("id,fac_id,quand,de,objet,extrait").eq("user_id", QUI).eq("sens", "reponse").eq("traite", false).order("quand", { ascending: false }),
     ]);
     LOTS = ok(l) || []; CIBLES = ok(c) || [];
     SUIVI = new Map((ok(s) || []).map(r => [r.fac_id, r]));
     DOSSIER = (ok(d) || {}).data || {};
     NB_V = new Map(); (v.error ? [] : v.data || []).forEach(r => NB_V.set(r.fac_id, (NB_V.get(r.fac_id) || 0) + 1));
+    // réponses des coachs remontées de Gmail et pas encore lues (table absente = liaison Gmail pas installée)
+    const gm = g.error ? [] : g.data || [];
+    NONLUS = new Map(); gm.filter(r => r.fac_id).forEach(r => NONLUS.set(r.fac_id, (NONLUS.get(r.fac_id) || 0) + 1));
+    SANS_FAC = gm.filter(r => !r.fac_id);
+  }
+  const quandG = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const nomDe = de => String(de || "").split(",")[0];
+  // bandeau « réponses à lire » en haut de Mes cibles
+  function bandeauReponses() {
+    const facs = [...NONLUS.entries()];
+    if (!facs.length && !SANS_FAC.length) return "";
+    const options = `<option value="">Rattacher à…</option>${CIBLES.map(c => c.fac_id).sort().map(f => `<option>${esc(f)}</option>`).join("")}`;
+    return `<section class="carte reponses-gmail"><h2>📬 ${facs.reduce((n, [, k]) => n + k, 0) + SANS_FAC.length} réponse${facs.length + SANS_FAC.length > 1 ? "s" : ""} de coach à lire <small>remontée${facs.length + SANS_FAC.length > 1 ? "s" : ""} de Gmail</small></h2>
+      ${facs.length ? `<div class="rg-facs">${facs.map(([f, k]) => `<a class="nonlu" href="#fac=${encodeURIComponent(f)}">📬 ${esc(f)}${k > 1 ? " · " + k : ""}</a>`).join("")}</div>` : ""}
+      ${SANS_FAC.map(r => `<div class="entree rg-libre"><span>${quandG(r.quand)}</span><span class="t">${esc(nomDe(r.de))}</span><p><b>${esc(r.objet)}</b><br>${esc(r.extrait)}</p>
+        <span class="rg-actions"><select data-rattacher="${esc(r.id)}" aria-label="Rattacher à une fac">${options}</select><button class="btn" data-lu="${esc(r.id)}" title="Ce n'est pas un coach : ne plus afficher">Ignorer</button></span></div>`).join("")}
+      ${SANS_FAC.length ? `<p class="aide">Réponses venues d'une adresse inconnue de Caddie : choisis la fac, ou « Ignorer ».</p>` : ""}</section>`;
   }
   const fac = id => { const t = PAR_NOM.get(id) || {}, s = SUIVI.get(id) || {}, c = CIBLES.find(x => x.fac_id === id) || {};
     return { id, t, s, c, statut: s.statut || "a_contacter", cout: t.prix ? t.prix.tot : null, division: DIVN[t.division] || t.division || "", ville: [t.city, t.state].filter(Boolean).join(", ") }; };
@@ -546,7 +572,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     return `<div class="cfac" draggable="true" data-fac="${esc(id)}">
       <div class="l1"><span class="r">${rang}.</span><a href="#fac=${encodeURIComponent(id)}">${esc(id)}</a></div>
       <div class="l2"><span>${esc(f.division)}</span><span>${fmt(f.cout)}</span><span>moy. ${virg(f.t.team_avg)}</span>
-        <span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${nb ? `<span>✎ ${nb}</span>` : ""}${enRetard(f) ? '<span class="retard">relance</span>' : ""}</div>
+        <span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${nb ? `<span>✎ ${nb}</span>` : ""}${enRetard(f) ? '<span class="retard">relance</span>' : ""}${NONLUS.get(id) ? `<span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(id)}</span>` : ""}</div>
       <select data-deplacer aria-label="Déplacer ${esc(id)}">${options}</select></div>`;
   }
   function colonne(lot, ids) {
@@ -660,7 +686,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <td class="n">${rangs.get(f.id)}</td>
         <td class="fac"><a href="#fac=${encodeURIComponent(f.id)}"><b>${esc(f.id)}</b></a><small>${esc(f.ville)}</small></td>
         <td class="cache-m">${esc(f.division)}</td><td class="n">${fmt(f.cout)}</td><td class="n cache-m">${virg(f.t.team_avg)}</td>
-        <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span></td>
+        <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${NONLUS.get(f.id) ? ` <span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(f.id)}</span>` : ""}</td>
         <td class="cache-m">${f.s.date_envoi ? jour(f.s.date_envoi) : "—"}</td>
         <td class="cache-m${enRetard(f) ? " retard" : ""}">${f.s.relance ? jour(f.s.relance) : "—"}</td>
         <td class="n cache-m">${nb || "—"}</td>
@@ -687,6 +713,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         ${CIBLES.length ? `<div class="compteurs" style="margin-top:10px">${Object.entries(STATUTS).map(([k, n]) => `<div class="cpt"><span>${n}</span><b>${cpt[k]}</b></div>`).join("")}<div class="cpt alerte"><span>À relancer aujourd'hui</span><b>${tous.filter(enRetard).length}</b></div></div>` : ""}
         ${!dossierPret() ? `<p class="aide" style="margin-top:8px">Remplis ton <a href="#dossier">dossier joueur</a> une fois : Campus fabriquera ensuite l'e-mail de chaque fac.</p>` : ""}
       </section>
+      ${bandeauReponses()}
       ${VUE === "liste"
         ? `${LOTS.map(l => blocListe(l, parLot.get(String(l.id)))).join("")}${blocListe(null, parLot.get("null"))}
            <p class="aide">Clique un titre de colonne pour trier, une ligne pour ouvrir la fac. « # » est l'ordre choisi dans l'affichage Icônes.</p>`
@@ -755,11 +782,13 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
   async function pageFac(id) {
     const f = fac(id);
     if (!PAR_NOM.has(id)) { $("vue").innerHTML = entete("Mes cibles") + `<p class="mot">Fac introuvable. <a href="#">Retour</a></p>`; return; }
-    const [c, j, vr] = await Promise.all([
+    const [c, j, vr, gm] = await Promise.all([
       CONTACTS ? sb.rpc("contact", { p_id: id }) : Promise.resolve({ data: null }),
       sb.from("journal_suivi").select("*").eq("user_id", QUI).eq("fac_id", id).order("date", { ascending: false }).order("id", { ascending: false }),
       sb.from("versions_message").select("*").eq("user_id", QUI).eq("fac_id", id).order("cree", { ascending: true }),
+      sb.from("gmail_messages").select("*").eq("user_id", QUI).eq("fac_id", id).order("quand", { ascending: false }),
     ]);
+    const gmail = gm.error ? [] : gm.data || [];
     const contact = c.error ? null : c.data, jr = ok(j) || [];
     VERS = (vr.error ? [] : vr.data || []).map((x, i) => ({ ...x, n: i + 1 }));
     if (!VERS.some(x => x.id === COURANTE)) COURANTE = (VERS.find(x => x.envoyee) || VERS[VERS.length - 1] || {}).id ?? null;
@@ -784,7 +813,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <label class="f">Objet<input id="m-objet" value="${esc(objet)}"></label>
         <label class="f">Message<textarea id="m-corps">${esc(corps)}</textarea></label>
         <div class="rangee"><button class="btn" id="copier">Copier le message</button>
-          ${mail ? `<a class="btn prim" id="ouvrir-gmail" href="https://mail.google.com/mail/" target="_blank" rel="noopener" title="Ouvre un nouveau message Gmail déjà rempli (adresse, objet, texte) : relis-le et clique sur Envoyer, puis reviens ici « Marquer comme envoyé »">✉️ Écrire dans Gmail</a><a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Autre messagerie</a>` : ""}
+          ${mail ? `<a class="btn prim" id="ouvrir-gmail" href="https://mail.google.com/mail/" target="_blank" rel="noopener" title="Ouvre un nouveau message Gmail déjà rempli (adresse, objet, texte) : relis-le et clique sur Envoyer, puis reviens ici « Marquer comme envoyé »">✉️ Écrire dans Gmail</a><button class="btn" id="brouillon-gmail" title="Dépose ce message, avec ton CV en pièce jointe, dans les Brouillons de ton Gmail (d'ici 15 minutes). Tu le relis et tu l'envoies depuis Gmail.">📥 Brouillon Gmail + CV</button><a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Autre messagerie</a>` : ""}
           <button class="btn" id="nouvelle-version">Enregistrer comme nouvelle version</button>
           <label class="f" style="flex:0 1 150px">Envoyé le<input type="date" id="m-date" value="${esc(s.date_envoi || auj())}"></label>
           <button class="btn prim" id="envoye">${s.date_envoi ? "Mettre à jour l'envoi" : "✓ Marquer comme envoyé"}</button><span class="ok" id="ok-msg"></span></div></section>
@@ -805,6 +834,9 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       <section class="carte contact"><h2>Contact du coach</h2>
         ${CONTACTS ? (contact ? `<b>${esc(contact.coach || f.t.coach)}</b>${mail ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>` : '<span class="mot">e-mail à trouver</span>'}${contact.tel ? `<a href="tel:${esc(tel)}">${esc(contact.tel)}</a>` : ""}` : `<b>${esc(f.t.coach) || "Coach inconnu"}</b><span class="mot">Pas de coordonnées relevées.</span>`)
           : `<b>${esc(f.t.coach) || "Coach inconnu"}</b><span class="aide">Les coordonnées des coachs sont réservées à certains comptes : cherche l'e-mail sur la page « coaches » du site de la fac (lien depuis la fiche).</span>`}</section>
+      ${gmail.length ? `<section class="carte"><h2>Échanges Gmail <small>${gmail.length}</small>${gmail.some(x => !x.traite) ? ` <button class="btn" data-lu-fac="${esc(id)}">✓ Tout marquer lu</button>` : ""}</h2>
+        ${gmail.map(x => `<div class="entree gm-${x.sens}${x.traite ? "" : " gm-nonlu"}"><span>${quandG(x.quand)}</span><span class="t">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><p><b>${esc(x.objet)}</b>${x.sens === "reponse" ? `<br><span class="mot">${esc(nomDe(x.de))}</span><br>${esc(x.extrait)}` : ""}</p>${x.traite ? "<span></span>" : `<button class="btn" data-lu="${esc(x.id)}">Lu</button>`}</div>`).join("")}
+        <p class="aide">Remonté automatiquement de Gmail (objet et début du mail). Le mail complet est dans Gmail.</p></section>` : ""}
       <section class="carte"><h2>Suivi</h2>
         <div class="rangee"><label class="f">Statut<select id="s-statut">${Object.entries(STATUTS).map(([k, n]) => `<option value="${k}"${k === f.statut ? " selected" : ""}>${n}</option>`).join("")}</select></label>
           <label class="f">Prochaine relance<input type="date" id="s-relance" value="${esc(s.relance || "")}"></label></div>
@@ -839,6 +871,12 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
   window.addEventListener("hashchange", () => route().then(() => window.scrollTo(0, 0)).catch(erreur));
   document.addEventListener("change", async e => {
     try {
+      if (e.target.dataset.rattacher && e.target.value) {      // réponse Gmail d'une adresse inconnue → rangée dans une fac
+        const r = SANS_FAC.find(x => x.id === e.target.dataset.rattacher), f = e.target.value;
+        ok(await sb.from("gmail_messages").update({ fac_id: f }).eq("id", r.id));
+        await noter(f, "reponse", `Réponse reçue (Gmail) — ${r.objet || ""}\n« ${String(r.extrait || "").slice(0, 300)} »`, new Date(r.quand).toLocaleDateString("sv-SE"));
+        return route();
+      }
       if (e.target.id === "qui") { QUI = e.target.value; garder("cc-cibles-qui", QUI); return route(); }
       if (e.target.matches("[data-deplacer]")) {
         const fid = e.target.closest("[data-fac]").dataset.fac, v = e.target.value; if (!v) return;
@@ -882,8 +920,18 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       if (t.id === "sauver-dossier") { const d = lireDossier(); ok(await sb.from("dossier_joueur").upsert({ user_id: QUI, data: d, maj: new Date().toISOString() }, { onConflict: "user_id" })); DOSSIER = d; return montre("ok-dossier", "Dossier enregistré."); }
       const vl = t.closest("tr.v-ligne"); if (vl && !t.dataset.supprV) { if (MODIFIE && !confirm("Le texte modifié n'est pas enregistré. Continuer ?")) return; COURANTE = Number(vl.dataset.version); return pageFac(id); }
       if (t.dataset.supprV) { if (confirm("Supprimer cette version ?")) { ok(await sb.from("versions_message").delete().eq("id", t.dataset.supprV)); if (COURANTE === Number(t.dataset.supprV)) COURANTE = null; await route(); } return; }
+      if (t.dataset.lu) { ok(await sb.from("gmail_messages").update({ traite: true }).eq("id", t.dataset.lu)); return route(); }
+      if (t.dataset.luFac) { ok(await sb.from("gmail_messages").update({ traite: true }).eq("user_id", QUI).eq("fac_id", t.dataset.luFac).eq("traite", false)); return route(); }
       if (!id) return;
       switch (t.id) {
+        case "brouillon-gmail": {
+          const ct = CONTACTS ? (await sb.rpc("contact", { p_id: id })).data : null, a = ct && ct.email;
+          if (!a) return alert("Pas d'e-mail de coach pour cette fac.");
+          const vid = (MODIFIE || COURANTE == null) ? await nouvelleVersion(id, $("m-objet").value, $("m-corps").value) : COURANTE;
+          const r = await sb.from("gmail_brouillons").insert({ user_id: QUI, fac_id: id, version_id: vid, a, objet: $("m-objet").value, corps: $("m-corps").value, avec_cv: true });
+          if (r.error) return alert("Brouillon impossible : la liaison Gmail n'est pas installée ? (" + r.error.message + ")");
+          return montre("ok-msg", "📥 Demandé : le brouillon (avec le CV) arrive dans Gmail → Brouillons d'ici 15 minutes.");
+        }
         case "generer": {
           if (!dossierPret()) { location.hash = "dossier"; return; }
           const fiche = PAR_NOM.get(id) || {}, ct = CONTACTS ? (await sb.rpc("contact", { p_id: id })).data : null;
