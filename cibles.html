@@ -75,9 +75,18 @@ tr.clic:hover td{background:var(--panel2)}
 .reponses-gmail h2 small{font-weight:400;color:var(--muted);font-size:.8rem}
 .rg-facs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .rg-facs .nonlu{font-size:.85rem;padding:3px 10px}
-.rg-actions{display:flex;flex-direction:column;gap:4px}
+.gm{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-top:1px solid var(--panel2);border-radius:8px;font-size:.86rem}
+.gm-corps{flex:1;min-width:0}
+.gm-tete{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.gm-tete b{overflow-wrap:anywhere}
+.gm-sens{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.gm-meta{font-size:.76rem;color:var(--muted);margin-top:1px;overflow-wrap:anywhere}
+.gm-extrait{margin:4px 0 0;color:var(--ink,inherit);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.gm-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.gm-actions select{max-width:190px}
 .gm-nonlu{background:color-mix(in srgb,var(--h5) 7%,transparent)}
-.gm-envoi p{color:var(--muted)}
+.gm-envoi .gm-tete b{font-weight:500;color:var(--muted)}
+@media (max-width:640px){.gm{flex-direction:column}.gm-actions{width:100%}.gm-actions select{flex:1;max-width:none}}
 details.lot>summary{cursor:pointer;list-style:none}
 details.lot>summary::-webkit-details-marker{display:none}
 details.lot>summary h2::before{content:"▸";color:var(--muted);display:inline-block;transition:transform .15s}
@@ -461,6 +470,13 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   }
   const quandG = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const nomDe = de => String(de || "").split(",")[0];
+  const propre = t => String(t || "").replace(/<?https?:\/\/\S+>?/g, "🔗").replace(/\s{2,}/g, " ").trim();
+  // un message Gmail : objet en gras, date et expéditeur en petit, extrait sur 3 lignes au plus
+  const msgG = (x, actions) => `<div class="gm${x.traite ? "" : " gm-nonlu"} gm-${x.sens}">
+      <div class="gm-corps"><div class="gm-tete"><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><b>${esc(x.objet || "(sans objet)")}</b></div>
+        <div class="gm-meta">${quandG(x.quand)} · ${esc(x.sens === "envoi" ? "à " + nomDe(x.a) : nomDe(x.de))}</div>
+        ${x.sens === "reponse" && x.extrait ? `<p class="gm-extrait">${esc(propre(x.extrait))}</p>` : ""}</div>
+      ${actions ? `<div class="gm-actions">${actions}</div>` : ""}</div>`;
   // bandeau « réponses à lire » en haut de Mes cibles
   function bandeauReponses() {
     const facs = [...NONLUS.entries()];
@@ -468,8 +484,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     const options = `<option value="">Rattacher à…</option>${CIBLES.map(c => c.fac_id).sort().map(f => `<option>${esc(f)}</option>`).join("")}`;
     return `<section class="carte reponses-gmail"><h2>📬 ${facs.reduce((n, [, k]) => n + k, 0) + SANS_FAC.length} réponse${facs.length + SANS_FAC.length > 1 ? "s" : ""} de coach à lire <small>remontée${facs.length + SANS_FAC.length > 1 ? "s" : ""} de Gmail</small></h2>
       ${facs.length ? `<div class="rg-facs">${facs.map(([f, k]) => `<a class="nonlu" href="#fac=${encodeURIComponent(f)}">📬 ${esc(f)}${k > 1 ? " · " + k : ""}</a>`).join("")}</div>` : ""}
-      ${SANS_FAC.map(r => `<div class="entree rg-libre"><span>${quandG(r.quand)}</span><span class="t">${esc(nomDe(r.de))}</span><p><b>${esc(r.objet)}</b><br>${esc(r.extrait)}</p>
-        <span class="rg-actions"><select data-rattacher="${esc(r.id)}" aria-label="Rattacher à une fac">${options}</select><button class="btn" data-lu="${esc(r.id)}" title="Ce n'est pas un coach : ne plus afficher">Ignorer</button></span></div>`).join("")}
+      ${SANS_FAC.map(r => msgG(r, `<select data-rattacher="${esc(r.id)}" aria-label="Rattacher à une fac">${options}</select><button class="btn" data-lu="${esc(r.id)}" title="Ce n'est pas un coach : ne plus afficher">Ignorer</button>`)).join("")}
       ${SANS_FAC.length ? `<p class="aide">Réponses venues d'une adresse inconnue de Caddie : choisis la fac, ou « Ignorer ».</p>` : ""}</section>`;
   }
   const fac = id => { const t = PAR_NOM.get(id) || {}, s = SUIVI.get(id) || {}, c = CIBLES.find(x => x.fac_id === id) || {};
@@ -835,7 +850,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         ${CONTACTS ? (contact ? `<b>${esc(contact.coach || f.t.coach)}</b>${mail ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>` : '<span class="mot">e-mail à trouver</span>'}${contact.tel ? `<a href="tel:${esc(tel)}">${esc(contact.tel)}</a>` : ""}` : `<b>${esc(f.t.coach) || "Coach inconnu"}</b><span class="mot">Pas de coordonnées relevées.</span>`)
           : `<b>${esc(f.t.coach) || "Coach inconnu"}</b><span class="aide">Les coordonnées des coachs sont réservées à certains comptes : cherche l'e-mail sur la page « coaches » du site de la fac (lien depuis la fiche).</span>`}</section>
       ${gmail.length ? `<section class="carte"><h2>Échanges Gmail <small>${gmail.length}</small>${gmail.some(x => !x.traite) ? ` <button class="btn" data-lu-fac="${esc(id)}">✓ Tout marquer lu</button>` : ""}</h2>
-        ${gmail.map(x => `<div class="entree gm-${x.sens}${x.traite ? "" : " gm-nonlu"}"><span>${quandG(x.quand)}</span><span class="t">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><p><b>${esc(x.objet)}</b>${x.sens === "reponse" ? `<br><span class="mot">${esc(nomDe(x.de))}</span><br>${esc(x.extrait)}` : ""}</p>${x.traite ? "<span></span>" : `<button class="btn" data-lu="${esc(x.id)}">Lu</button>`}</div>`).join("")}
+        ${gmail.map(x => msgG(x, x.traite ? "" : `<button class="btn" data-lu="${esc(x.id)}">✓ Lu</button>`)).join("")}
         <p class="aide">Remonté automatiquement de Gmail (objet et début du mail). Le mail complet est dans Gmail.</p></section>` : ""}
       <section class="carte"><h2>Suivi</h2>
         <div class="rangee"><label class="f">Statut<select id="s-statut">${Object.entries(STATUTS).map(([k, n]) => `<option value="${k}"${k === f.statut ? " selected" : ""}>${n}</option>`).join("")}</select></label>
