@@ -1660,7 +1660,8 @@ function dessinerFiche(t) {
           ${resume ? `<div><p class="fi-titre">En bref</p><p class="fi-texte">${esc(resume)}</p></div>` : ""}
           <div id="fi-joueurs">${blocJoueurs(t)}</div>
           <div class="fi-actions">
-            ${(t._contact || {}).email || t.coach_mail ? `<a class="principal" href="mailto:${esc((t._contact || {}).email || t.coach_mail)}">Écrire au coach</a>` : ""}
+            ${sb && MOI_ID ? `<a class="principal" id="fi-ecrire" href="cibles.html#fac=${encodeURIComponent(t.name)}" title="Ouvre la fac dans Mes cibles (ajoutée dans « À trier » si besoin) avec l'e-mail préparé">✉️ Écrire au coach</a>`
+              : (t._contact || {}).email || t.coach_mail ? `<a class="principal" href="mailto:${esc((t._contact || {}).email || t.coach_mail)}">Écrire au coach</a>` : ""}
             ${t.roster_url ? `<a class="second" href="${esc(t.roster_url)}" target="_blank" rel="noopener">Roster officiel ↗</a>` : ""}
             ${t.site ? `<a class="second" href="${esc(t.site)}" target="_blank" rel="noopener">Site de l'université ↗</a>` : ""}
           </div>
@@ -1703,6 +1704,16 @@ async function basculerCible(nom) {
   if (dans) CIBLES.delete(nom); else CIBLES.add(nom);
   document.querySelectorAll(`.ex-carte-fac[data-nom="${CSS.escape(nom)}"] [data-cible], ${FAC === nom ? "#fi-cible" : "#rien"}`).forEach(b => {
     b.setAttribute("aria-pressed", CIBLES.has(nom)); b.title = CIBLES.has(nom) ? "Dans Mes cibles (cliquer pour retirer)" : "Ajouter à Mes cibles"; });
+}
+// « Écrire au coach » : range la fac dans Mes cibles (« À trier ») si elle n'y est pas, puis ouvre sa page
+// dans Mes cibles, où l'e-mail préparé, Gmail et le suivi sont réunis.
+async function ecrireAuCoach(nom) {
+  if (!CIBLES.has(nom)) {
+    const r = await sb.from("mes_cibles").upsert({ user_id: MOI_ID, fac_id: nom, lot_id: null, rang: 0 }, { onConflict: "user_id,fac_id" });
+    if (r.error) { alert("Impossible d'ajouter la fac à Mes cibles : " + r.error.message); return; }
+    CIBLES.add(nom);
+  }
+  location.href = "cibles.html#fac=" + encodeURIComponent(nom);
 }
 async function chargerCibles() {
   if (!sb || !MOI_ID) return;
@@ -1844,6 +1855,7 @@ $("ex-fiche").addEventListener("click", e => {
   if (e.target.closest("#fi-retour")) return fermer();
   if (e.target.closest("#fi-etoile")) return basculerSel(FAC);
   if (e.target.closest("#fi-cible")) return basculerCible(FAC);
+  if (e.target.closest("#fi-ecrire")) { e.preventDefault(); return ecrireAuCoach(FAC); }
   if (e.target.closest("#fi-carte")) { const n = FAC; fermer(); return montrerSurCarte(n); }
   if (e.target.closest("#fi-detail, [data-detail]")) {
     DETAIL = !DETAIL; garderMeta({ fiche: DETAIL ? "detail" : "resume" });
