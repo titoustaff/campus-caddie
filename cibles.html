@@ -82,6 +82,16 @@ tr.clic:hover td{background:var(--panel2)}
 .gm-sens{font-size:.75rem;color:var(--muted);white-space:nowrap}
 .gm-meta{font-size:.76rem;color:var(--muted);margin-top:1px;overflow-wrap:anywhere}
 .gm-extrait{margin:4px 0 0;color:var(--ink,inherit);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.gm-corps[data-gm]{cursor:pointer;border-radius:6px}
+.gm-corps[data-gm]:hover .gm-tete b{text-decoration:underline}
+#fen-gm{border:0;border-radius:14px;padding:0;width:min(760px,94vw);max-height:90vh;background:var(--panel,#fff);color:var(--ink,inherit);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#fen-gm::backdrop{background:rgba(0,0,0,.45)}
+.fg-boite{display:flex;flex-direction:column;max-height:90vh}
+.fg-tete{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:16px 18px 10px;border-bottom:1px solid var(--line,#ddd)}
+.fg-tete h3{margin:2px 0;font-size:1.05rem;overflow-wrap:anywhere}
+.fg-texte{padding:14px 18px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.55;font-size:.92rem}
+.fg-boite .aide{margin:0 18px 8px}
+.fg-pied{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:10px 18px 14px;border-top:1px solid var(--line,#ddd)}
 .gm-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .gm-actions select{max-width:190px}
 .gm-nonlu{background:color-mix(in srgb,var(--h5) 7%,transparent)}
@@ -457,7 +467,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       sb.from("suivi").select("*").eq("user_id", QUI),
       sb.from("dossier_joueur").select("*").eq("user_id", QUI).maybeSingle(),
       sb.from("versions_message").select("fac_id").eq("user_id", QUI),
-      sb.from("gmail_messages").select("id,fac_id,quand,de,objet,extrait").eq("user_id", QUI).eq("sens", "reponse").eq("traite", false).order("quand", { ascending: false }),
+      sb.from("gmail_messages").select("id,fil,fac_id,sens,quand,de,a,objet,extrait").eq("user_id", QUI).eq("sens", "reponse").eq("traite", false).order("quand", { ascending: false }),
     ]);
     LOTS = ok(l) || []; CIBLES = ok(c) || [];
     SUIVI = new Map((ok(s) || []).map(r => [r.fac_id, r]));
@@ -472,11 +482,29 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const nomDe = de => String(de || "").split(",")[0];
   const propre = t => String(t || "").replace(/<?https?:\/\/\S+>?/g, "🔗").replace(/\s{2,}/g, " ").trim();
   // un message Gmail : objet en gras, date et expéditeur en petit, extrait sur 3 lignes au plus
-  const msgG = (x, actions) => `<div class="gm${x.traite ? "" : " gm-nonlu"} gm-${x.sens}">
-      <div class="gm-corps"><div class="gm-tete"><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><b>${esc(x.objet || "(sans objet)")}</b></div>
+  const GM_VUS = new Map();   // messages affichés : id → message (pour la fenêtre « mail complet »)
+  const msgG = (x, actions) => (GM_VUS.set(x.id, x), `<div class="gm${x.traite ? "" : " gm-nonlu"} gm-${x.sens}">
+      <div class="gm-corps" data-gm="${esc(x.id)}" title="Cliquer pour lire le mail en entier"><div class="gm-tete"><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><b>${esc(x.objet || "(sans objet)")}</b></div>
         <div class="gm-meta">${quandG(x.quand)} · ${esc(x.sens === "envoi" ? "à " + nomDe(x.a) : nomDe(x.de))}</div>
         ${x.sens === "reponse" && x.extrait ? `<p class="gm-extrait">${esc(propre(x.extrait))}</p>` : ""}</div>
-      ${actions ? `<div class="gm-actions">${actions}</div>` : ""}</div>`;
+      ${actions ? `<div class="gm-actions">${actions}</div>` : ""}</div>`);
+  // fenêtre « mail complet » : s'ouvre au clic sur un message, à la taille du texte
+  function fenetreMail(x) {
+    let d = $("fen-gm");
+    if (!d) { d = document.createElement("dialog"); d.id = "fen-gm"; document.body.appendChild(d);
+      d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-fermer]")) d.close(); }); }
+    const texte = String(x.extrait || "").trim(), coupe = texte.length >= 590 && !texte.includes("\n");
+    const lien = "https://mail.google.com/mail/u/0/#all/" + encodeURIComponent(x.fil || x.id);
+    d.innerHTML = `<div class="fg-boite"><div class="fg-tete"><div><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span>
+        <h3>${esc(x.objet || "(sans objet)")}</h3><div class="gm-meta">${quandG(x.quand)} · ${x.sens === "envoi" ? "à " + esc(x.a || "") : "de " + esc(x.de || "")}</div></div>
+        <button class="btn" data-fermer title="Fermer (Échap)">✕</button></div>
+      <div class="fg-texte">${esc(texte) || '<span class="mot">(pas de texte remonté)</span>'}</div>
+      ${coupe ? `<p class="aide">⚠️ Seul le début de ce mail a été remonté (mail arrivé avant la mise à jour de la liaison Gmail). Il sera complété à la prochaine synchronisation, ou lis-le dans Gmail.</p>` : ""}
+      <div class="fg-pied"><a class="btn" href="${lien}" target="_blank" rel="noopener" title="Ouvre la conversation dans Gmail (il faut être connecté au compte de Quentin)">Ouvrir dans Gmail ↗</a>
+        <button class="btn" id="fg-copier">📋 Copier le texte</button><button class="btn prim" data-fermer>Fermer</button></div></div>`;
+    $("fg-copier").onclick = () => navigator.clipboard.writeText(texte).then(() => { $("fg-copier").textContent = "✓ Copié"; });
+    d.showModal();
+  }
   // bandeau « réponses à lire » en haut de Mes cibles
   function bandeauReponses() {
     const facs = [...NONLUS.entries()];
@@ -919,7 +947,8 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     const t = e.target, m = /^#fac=(.+)$/.exec(location.hash), id = m && decodeURIComponent(m[1]);
     const montre = (el, txt) => { const x = $(el); if (x) x.textContent = txt; };
     try {
-      if (t.closest("#fen-lot")) return;              // la fenêtre de lot gère ses propres clics
+      if (t.closest("#fen-lot, #fen-gm")) return;     // ces fenêtres gèrent leurs propres clics
+      const gmc = t.closest("[data-gm]"); if (gmc && !t.closest("a,button,select") && GM_VUS.has(gmc.dataset.gm)) return fenetreMail(GM_VUS.get(gmc.dataset.gm));
       const bv = t.closest("[data-affichage]"); if (bv) { VUE = bv.dataset.affichage; garder("cc-cibles-vue", VUE); return rangement(); }
       const bt = t.closest("[data-tri]"); if (bt) { const c = bt.dataset.tri; TRI = { col: c, sens: TRI.col === c ? -TRI.sens : 1 }; return rangement(); }
       const tr = t.closest("tr[data-ligne]");
