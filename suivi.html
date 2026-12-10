@@ -508,7 +508,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
           <button class="btn prim" id="envoye">${s.date_envoi ? "Mettre à jour l'envoi" : "✓ Marquer comme envoyé"}</button><span class="ok" id="ok-msg"></span></div>
         <p class="aide">Modifie le texte puis « Enregistrer comme nouvelle version » : la version de départ reste dans la liste. « Marquer comme envoyé » retient la version affichée (enregistrée d'abord si elle a été modifiée), passe la fac en « E-mail envoyé » et programme une relance 14 jours plus tard.</p></section>
       <section class="carte"><div class="etape${s.date_reponse ? " fait" : ""}"><span class="num">2</span>La réponse du coach${s.date_reponse ? ` <span class="fait-le">· reçue le ${jour(s.date_reponse)}</span>` : ""}</div>
-        <textarea id="r-texte" rows="6" placeholder="Coller ici la réponse du coach (ou résumer un appel)…">${esc(s.reponse)}</textarea>
+        <textarea id="r-texte" rows="${Math.min(40, Math.max(6, String(s.reponse || "").split("\n").length + Math.ceil(String(s.reponse || "").length / 90)))}" style="resize:vertical" placeholder="Coller ici la réponse du coach (ou résumer un appel)…">${esc(s.reponse)}</textarea>
         <div class="rangee"><label class="f" style="flex:0 1 150px">Reçue le<input type="date" id="r-date" value="${esc(s.date_reponse || auj())}"></label>
           <label style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" id="r-refus"${f.statut === "refus" ? " checked" : ""}> C'est un refus / pas de place</label>
           <button class="btn prim" id="reponse">Enregistrer la réponse</button></div></section>
@@ -617,7 +617,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
           const d = $("r-date").value || auj(), refus = $("r-refus").checked, avant = (SUIVI.get(id) || {}).statut || "a_contacter";
           await enregistrer(id, { reponse: $("r-texte").value, date_reponse: d, relance: null,
                                   statut: refus ? "refus" : ORDRE.indexOf(avant) < ORDRE.indexOf("discussion") ? "discussion" : avant });
-          await noter(id, refus ? "refus" : "reponse", $("r-texte").value.slice(0, 2000), d); await route(); break;
+          await noter(id, refus ? "refus" : "reponse", $("r-texte").value, d); await route(); break;
         }
         case "offre": {
           const v = { offre_sport: montant($("o-sport").value), offre_aca: montant($("o-aca").value), offre_autre: montant($("o-autre").value) };
