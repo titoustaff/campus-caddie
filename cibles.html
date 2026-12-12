@@ -96,6 +96,9 @@ tr.clic:hover td{background:var(--panel2)}
 .gm-actions select{max-width:190px}
 .gm-nonlu{background:color-mix(in srgb,var(--h5) 7%,transparent)}
 .gm-envoi .gm-tete b{font-weight:500;color:var(--muted)}
+.nonlu.echec{background:color-mix(in srgb,#c62828 14%,transparent);color:#c62828}
+.echecs-gmail{border-left-color:#c62828}
+.gm-echec .gm-sens{color:#c62828;font-weight:700}
 @media (max-width:640px){.gm{flex-direction:column}.gm-actions{width:100%}.gm-actions select{flex:1;max-width:none}}
 details.lot>summary{cursor:pointer;list-style:none}
 details.lot>summary::-webkit-details-marker{display:none}
@@ -457,7 +460,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   let VUE = lire("cc-cibles-vue") === "icones" ? "icones" : "liste";   // liste par défaut      // affichage : icônes (tableau de lots) ou liste
   let TRI = { col: "rang", sens: 1 };
   let FILTRE = "";   // statut choisi dans les compteurs (« a_contacter », …, « retard ») : ne montrer que ces facs, dans leur lot
-  let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map(), NONLUS = new Map(), SANS_FAC = [];
+  let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map(), NONLUS = new Map(), ECHECS = new Map(), SANS_FAC = [];
   let VERS = [], COURANTE = null, MODIFIE = false, GLISSE = null;
 
   // ------------------------------------------------------------ données
@@ -468,7 +471,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       sb.from("suivi").select("*").eq("user_id", QUI),
       sb.from("dossier_joueur").select("*").eq("user_id", QUI).maybeSingle(),
       sb.from("versions_message").select("fac_id").eq("user_id", QUI),
-      sb.from("gmail_messages").select("id,fil,fac_id,sens,quand,de,a,objet,extrait").eq("user_id", QUI).eq("sens", "reponse").eq("traite", false).order("quand", { ascending: false }),
+      sb.from("gmail_messages").select("id,fil,fac_id,sens,quand,de,a,objet,extrait").eq("user_id", QUI).in("sens", ["reponse", "echec"]).eq("traite", false).order("quand", { ascending: false }),
     ]);
     LOTS = ok(l) || []; CIBLES = ok(c) || [];
     SUIVI = new Map((ok(s) || []).map(r => [r.fac_id, r]));
@@ -476,17 +479,21 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
     NB_V = new Map(); (v.error ? [] : v.data || []).forEach(r => NB_V.set(r.fac_id, (NB_V.get(r.fac_id) || 0) + 1));
     // réponses des coachs remontées de Gmail et pas encore lues (table absente = liaison Gmail pas installée)
     const gm = g.error ? [] : g.data || [];
-    NONLUS = new Map(); gm.filter(r => r.fac_id).forEach(r => NONLUS.set(r.fac_id, (NONLUS.get(r.fac_id) || 0) + 1));
+    NONLUS = new Map(); gm.filter(r => r.fac_id && r.sens === "reponse").forEach(r => NONLUS.set(r.fac_id, (NONLUS.get(r.fac_id) || 0) + 1));
+    // mails non distribués (adresse refusée), pas encore vus
+    ECHECS = new Map(); gm.filter(r => r.fac_id && r.sens === "echec").forEach(r => ECHECS.set(r.fac_id, r));
     SANS_FAC = gm.filter(r => !r.fac_id);
   }
   const quandG = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const nomDe = de => String(de || "").split(",")[0];
   const propre = t => String(t || "").replace(/<?https?:\/\/\S+>?/g, "🔗").replace(/\s{2,}/g, " ").trim();
   // un message Gmail : objet en gras, date et expéditeur en petit, extrait sur 3 lignes au plus
+  const libG = x => x.sens === "envoi" ? "➡️ Envoyé" : x.sens === "echec" ? "❌ Non distribué" : "📬 Reçu";
   const GM_VUS = new Map();   // messages affichés : id → message (pour la fenêtre « mail complet »)
   const msgG = (x, actions) => (GM_VUS.set(x.id, x), `<div class="gm${x.traite ? "" : " gm-nonlu"} gm-${x.sens}">
-      <div class="gm-corps" data-gm="${esc(x.id)}" title="Cliquer pour lire le mail en entier"><div class="gm-tete"><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span><b>${esc(x.objet || "(sans objet)")}</b></div>
-        <div class="gm-meta">${quandG(x.quand)} · ${esc(x.sens === "envoi" ? "à " + nomDe(x.a) : nomDe(x.de))}</div>
+      <div class="gm-corps" data-gm="${esc(x.id)}" title="Cliquer pour lire le mail en entier"><div class="gm-tete"><span class="gm-sens">${libG(x)}</span><b>${esc(x.objet || "(sans objet)")}</b></div>
+        <div class="gm-meta">${quandG(x.quand)} · ${esc(x.sens === "envoi" ? "à " + nomDe(x.a) : x.sens === "echec" ? "adresse refusée : " + (x.a || "?") : nomDe(x.de))}</div>
+        ${x.sens === "echec" ? `<p class="gm-extrait">L'adresse n'existe pas ou a refusé le mail : le coach ne l'a pas reçu. Vérifie l'adresse sur le site de la fac, puis renvoie le message.</p>` : ""}
         ${x.sens === "reponse" && x.extrait ? `<p class="gm-extrait">${esc(propre(x.extrait))}</p>` : ""}</div>
       ${actions ? `<div class="gm-actions">${actions}</div>` : ""}</div>`);
   // fenêtre « mail complet » : s'ouvre au clic sur un message, à la taille du texte
@@ -496,8 +503,8 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
       d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-fermer]")) d.close(); }); }
     const texte = String(x.extrait || "").trim(), coupe = texte.length >= 590 && !texte.includes("\n");
     const lien = "https://mail.google.com/mail/u/0/#all/" + encodeURIComponent(x.fil || x.id);
-    d.innerHTML = `<div class="fg-boite"><div class="fg-tete"><div><span class="gm-sens">${x.sens === "envoi" ? "➡️ Envoyé" : "📬 Reçu"}</span>
-        <h3>${esc(x.objet || "(sans objet)")}</h3><div class="gm-meta">${quandG(x.quand)} · ${x.sens === "envoi" ? "à " + esc(x.a || "") : "de " + esc(x.de || "")}</div></div>
+    d.innerHTML = `<div class="fg-boite"><div class="fg-tete"><div><span class="gm-sens">${libG(x)}</span>
+        <h3>${esc(x.objet || "(sans objet)")}</h3><div class="gm-meta">${quandG(x.quand)} · ${x.sens === "envoi" ? "à " + esc(x.a || "") : x.sens === "echec" ? "adresse refusée : " + esc(x.a || "") : "de " + esc(x.de || "")}</div></div>
         <button class="btn" data-fermer title="Fermer (Échap)">✕</button></div>
       <div class="fg-texte">${esc(texte) || '<span class="mot">(pas de texte remonté)</span>'}</div>
       ${coupe ? `<p class="aide">⚠️ Seul le début de ce mail a été remonté (mail arrivé avant la mise à jour de la liaison Gmail). Il sera complété à la prochaine synchronisation, ou lis-le dans Gmail.</p>` : ""}
@@ -508,10 +515,13 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   }
   // bandeau « réponses à lire » en haut de Mes cibles
   function bandeauReponses() {
-    const facs = [...NONLUS.entries()];
-    if (!facs.length && !SANS_FAC.length) return "";
+    const facs = [...NONLUS.entries()], echecs = [...ECHECS.entries()];
+    const ech = echecs.length ? `<section class="carte reponses-gmail echecs-gmail"><h2>❌ ${echecs.length} mail${echecs.length > 1 ? "s" : ""} non distribué${echecs.length > 1 ? "s" : ""} <small>adresse refusée, le coach n'a rien reçu</small></h2>
+      <div class="rg-facs">${echecs.map(([f, r]) => `<a class="nonlu echec" href="#fac=${encodeURIComponent(f)}" title="Adresse refusée : ${esc(r.a || "")}">❌ ${esc(f)}</a>`).join("")}</div>
+      <p class="aide">Ouvre la fac, vérifie l'adresse du coach, renvoie le message, puis clique « ✓ Lu » sur l'avis.</p></section>` : "";
+    if (!facs.length && !SANS_FAC.length) return ech;
     const options = `<option value="">Rattacher à…</option>${CIBLES.map(c => c.fac_id).sort().map(f => `<option>${esc(f)}</option>`).join("")}`;
-    return `<section class="carte reponses-gmail"><h2>📬 ${facs.reduce((n, [, k]) => n + k, 0) + SANS_FAC.length} réponse${facs.length + SANS_FAC.length > 1 ? "s" : ""} de coach à lire <small>remontée${facs.length + SANS_FAC.length > 1 ? "s" : ""} de Gmail</small></h2>
+    return ech + `<section class="carte reponses-gmail"><h2>📬 ${facs.reduce((n, [, k]) => n + k, 0) + SANS_FAC.length} réponse${facs.length + SANS_FAC.length > 1 ? "s" : ""} de coach à lire <small>remontée${facs.length + SANS_FAC.length > 1 ? "s" : ""} de Gmail</small></h2>
       ${facs.length ? `<div class="rg-facs">${facs.map(([f, k]) => `<a class="nonlu" href="#fac=${encodeURIComponent(f)}">📬 ${esc(f)}${k > 1 ? " · " + k : ""}</a>`).join("")}</div>` : ""}
       ${SANS_FAC.map(r => msgG(r, `<select data-rattacher="${esc(r.id)}" aria-label="Rattacher à une fac">${options}</select><button class="btn" data-lu="${esc(r.id)}" title="Ce n'est pas un coach : ne plus afficher">Ignorer</button>`)).join("")}
       ${SANS_FAC.length ? `<p class="aide">Réponses venues d'une adresse inconnue de Caddie : choisis la fac, ou « Ignorer ».</p>` : ""}</section>`;
@@ -616,7 +626,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     return `<div class="cfac" draggable="true" data-fac="${esc(id)}">
       <div class="l1"><span class="r">${rang}.</span><a href="#fac=${encodeURIComponent(id)}">${esc(id)}</a></div>
       <div class="l2"><span>${esc(f.division)}</span><span>${fmt(f.cout)}</span><span>moy. ${virg(f.t.team_avg)}</span>
-        <span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${nb ? `<span>✎ ${nb}</span>` : ""}${enRetard(f) ? '<span class="retard">relance</span>' : ""}${NONLUS.get(id) ? `<span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(id)}</span>` : ""}</div>
+        <span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${nb ? `<span>✎ ${nb}</span>` : ""}${enRetard(f) ? '<span class="retard">relance</span>' : ""}${ECHECS.get(id) ? '<span class="nonlu echec" title="Mail non distribué : adresse refusée">❌ non distribué</span>' : ""}${NONLUS.get(id) ? `<span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(id)}</span>` : ""}</div>
       <select data-deplacer aria-label="Déplacer ${esc(id)}">${options}</select></div>`;
   }
   function colonne(lot, ids, tous = ids) {
@@ -731,7 +741,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <td class="n">${rangs.get(f.id)}</td>
         <td class="fac"><a href="#fac=${encodeURIComponent(f.id)}"><b>${esc(f.id)}</b></a><small>${esc(f.ville)}</small></td>
         <td class="cache-m">${esc(f.division)}</td><td class="n">${fmt(f.cout)}</td><td class="n cache-m">${virg(f.t.team_avg)}</td>
-        <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${NONLUS.get(f.id) ? ` <span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(f.id)}</span>` : ""}</td>
+        <td><span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${ECHECS.get(f.id) ? ' <span class="nonlu echec" title="Mail non distribué : adresse refusée">❌</span>' : ""}${NONLUS.get(f.id) ? ` <span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(f.id)}</span>` : ""}</td>
         <td class="cache-m">${f.s.date_envoi ? jour(f.s.date_envoi) : "—"}</td>
         <td class="cache-m${enRetard(f) ? " retard" : ""}">${f.s.relance ? jour(f.s.relance) : "—"}</td>
         <td class="n cache-m">${nb || "—"}</td>
@@ -928,7 +938,8 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       if (e.target.dataset.rattacher && e.target.value) {      // réponse Gmail d'une adresse inconnue → rangée dans une fac
         const r = SANS_FAC.find(x => x.id === e.target.dataset.rattacher), f = e.target.value;
         ok(await sb.from("gmail_messages").update({ fac_id: f }).eq("id", r.id));
-        await noter(f, "reponse", `Réponse reçue (Gmail) — ${r.objet || ""}\n« ${String(r.extrait || "").slice(0, 300)} »`, new Date(r.quand).toLocaleDateString("sv-SE"));
+        if (r.sens === "echec") await noter(f, "note", `❌ Mail non distribué (Gmail) — adresse refusée : ${r.a || ""}`, new Date(r.quand).toLocaleDateString("sv-SE"));
+        else await noter(f, "reponse", `Réponse reçue (Gmail) — ${r.objet || ""}\n« ${String(r.extrait || "").slice(0, 300)} »`, new Date(r.quand).toLocaleDateString("sv-SE"));
         return route();
       }
       if (e.target.id === "qui") { QUI = e.target.value; garder("cc-cibles-qui", QUI); return route(); }
