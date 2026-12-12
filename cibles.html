@@ -456,6 +456,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   let QUI = ADMIN ? (lire("cc-cibles-qui") || MOI.id) : MOI.id;
   let VUE = lire("cc-cibles-vue") === "icones" ? "icones" : "liste";   // liste par défaut      // affichage : icônes (tableau de lots) ou liste
   let TRI = { col: "rang", sens: 1 };
+  let FILTRE = "";   // statut choisi dans les compteurs (« a_contacter », …, « retard ») : ne montrer que ces facs, dans leur lot
   let PERSONNES = [], LOTS = [], CIBLES = [], SUIVI = new Map(), DOSSIER = {}, NB_V = new Map(), NONLUS = new Map(), SANS_FAC = [];
   let VERS = [], COURANTE = null, MODIFIE = false, GLISSE = null;
 
@@ -618,14 +619,15 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <span class="st st-${f.statut}">${STATUTS[f.statut]}</span>${nb ? `<span>✎ ${nb}</span>` : ""}${enRetard(f) ? '<span class="retard">relance</span>' : ""}${NONLUS.get(id) ? `<span class="nonlu" title="Réponse du coach à lire">📬 ${NONLUS.get(id)}</span>` : ""}</div>
       <select data-deplacer aria-label="Déplacer ${esc(id)}">${options}</select></div>`;
   }
-  function colonne(lot, ids) {
+  function colonne(lot, ids, tous = ids) {
     const tri = ids.map(id => CIBLES.find(c => c.fac_id === id)).sort((a, b) => a.rang - b.rang || a.fac_id.localeCompare(b.fac_id));
+    const rangs = new Map(tous.map(id => CIBLES.find(c => c.fac_id === id)).sort((a, b) => a.rang - b.rang || a.fac_id.localeCompare(b.fac_id)).map((c, i) => [c.fac_id, i + 1]));
     const coul = lot ? (lot.couleur || COULEURS[0]) : "var(--muted)";
     return `<section class="colonne" data-lot="${lot ? lot.id : "null"}">
-      <div class="col-tete"><span class="pastille-c" style="background:${coul}"></span><b title="${esc(lot ? lot.nom : "À trier")}">${esc(lot ? lot.nom : "À trier")}</b><small>${tri.length}</small>${avancement(ids, true)}
+      <div class="col-tete"><span class="pastille-c" style="background:${coul}"></span><b title="${esc(lot ? lot.nom : "À trier")}">${esc(lot ? lot.nom : "À trier")}</b><small>${tri.length}${tri.length !== tous.length ? "/" + tous.length : ""}</small>${avancement(tous, true)}
         ${lot ? `<span class="col-outils"><button class="mini" data-lot-gauche="${lot.id}" title="Déplacer le lot à gauche">←</button><button class="mini" data-lot-droite="${lot.id}" title="Déplacer le lot à droite">→</button><button class="mini" data-lot-edit="${lot.id}" title="Renommer, couleur, note">✎</button><button class="mini" data-lot-suppr="${lot.id}" title="Supprimer le lot">🗑</button></span>` : ""}</div>
       ${lot && lot.note ? `<div class="col-note">${esc(lot.note)}</div>` : ""}
-      <div class="col-corps">${tri.map((c, i) => carte(c.fac_id, i + 1)).join("") || `<p class="vide-col">${lot ? "Glisse des facs ici." : "Ajoute des facs depuis l'Explorer avec 🎯."}</p>`}</div></section>`;
+      <div class="col-corps">${tri.map(c => carte(c.fac_id, rangs.get(c.fac_id))).join("") || `<p class="vide-col">${lot ? "Glisse des facs ici." : "Ajoute des facs depuis l'Explorer avec 🎯."}</p>`}</div></section>`;
   }
   // ------------------------------------------------------------ fenêtre « lot » (remplace les prompt())
   const IDEES = ["Coups de cœur ❤️", "Au soleil en D1 ☀️", "Coups de poker 🃏", "Dans le budget 💰", "Valeurs sûres ✅", "Plan B 🛟"];
@@ -714,14 +716,14 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
       default: return f.c.rang ?? 0;
     }
   }
-  function blocListe(lot, ids) {
+  function blocListe(lot, ids, tous = ids) {
     const fs = ids.map(fac).sort((a, b) => { const x = valTri(a, TRI.col), y = valTri(b, TRI.col);
       return (x < y ? -1 : x > y ? 1 : 0) * TRI.sens || (a.c.rang - b.c.rang) || a.id.localeCompare(b.id); });
-    const rangs = new Map(ids.map(fac).sort((a, b) => a.c.rang - b.c.rang || a.id.localeCompare(b.id)).map((f, i) => [f.id, i + 1]));
+    const rangs = new Map(tous.map(fac).sort((a, b) => a.c.rang - b.c.rang || a.id.localeCompare(b.id)).map((f, i) => [f.id, i + 1]));
     const coul = lot ? (lot.couleur || COULEURS[0]) : "var(--muted)";
     const options = [`<option value="">Déplacer…</option>`, `<option value="null">À trier</option>`, ...LOTS.map(l => `<option value="${l.id}">${esc(l.nom)}</option>`), `<option value="retirer">✕ Retirer</option>`].join("");
     return `<details class="carte lot-liste" open data-lot="${lot ? lot.id : "null"}" style="--c:${esc(coul)}">
-      <summary><span class="pastille-c" style="background:${coul}"></span><b>${esc(lot ? lot.nom : "À trier")}</b><small>${fs.length} fac${fs.length > 1 ? "s" : ""}</small>${avancement(ids)}
+      <summary><span class="pastille-c" style="background:${coul}"></span><b>${esc(lot ? lot.nom : "À trier")}</b><small>${fs.length}${fs.length !== tous.length ? " sur " + tous.length : ""} fac${tous.length > 1 ? "s" : ""}</small>${avancement(tous)}
         ${lot && lot.note ? `<span class="note-lot">${esc(lot.note)}</span>` : ""}
         ${lot ? `<span class="col-outils"><button class="mini" data-lot-edit="${lot.id}" title="Renommer, couleur, note">✎</button><button class="mini" data-lot-suppr="${lot.id}" title="Supprimer le lot">🗑</button></span>` : ""}</summary>
       ${fs.length ? `<div class="tab"><table><thead><tr>${COLS.map(([k, n, cl]) => `<th class="${cl}"><button class="tri${TRI.col === k ? " actif" : ""}" data-tri="${k}">${n}${TRI.col === k ? (TRI.sens > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}<th></th></tr></thead><tbody>
@@ -744,6 +746,10 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     const cpt = Object.fromEntries(ORDRE.map(k => [k, tous.filter(f => f.statut === k).length]));
     const parLot = new Map([["null", []], ...LOTS.map(l => [String(l.id), []])]);
     CIBLES.forEach(c => { const k = c.lot_id == null || !parLot.has(String(c.lot_id)) ? "null" : String(c.lot_id); parLot.get(k).push(c.fac_id); });
+    // filtre par statut : chaque lot ne garde que ses facs du statut choisi ; un lot sans aucune est masqué
+    const garde = id => !FILTRE || (FILTRE === "retard" ? enRetard(fac(id)) : fac(id).statut === FILTRE);
+    const vus = k => parLot.get(k).filter(garde), montre = k => !FILTRE || vus(k).length;
+    const nbVus = CIBLES.filter(c => garde(c.fac_id)).length;
     $("vue").innerHTML = entete("Mes cibles") + `
       <section class="carte"><div class="barre-outils">
         <button class="btn prim" id="nouveau-lot">+ Nouveau lot</button>
@@ -753,14 +759,17 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <div class="vues" role="group" aria-label="Affichage">
           <button class="vue-btn" data-affichage="icones" aria-pressed="${VUE === "icones"}" title="Icônes : lots en colonnes, glisser-déposer">${ICONE_GRILLE}<span>Icônes</span></button>
           <button class="vue-btn" data-affichage="liste" aria-pressed="${VUE === "liste"}" title="Liste : un tableau par lot, colonnes triables">${ICONE_LISTE}<span>Liste</span></button></div></div>
-        ${CIBLES.length ? `<div class="compteurs" style="margin-top:10px">${Object.entries(STATUTS).map(([k, n]) => `<div class="cpt"><span>${n}</span><b>${cpt[k]}</b></div>`).join("")}<div class="cpt alerte"><span>À relancer aujourd'hui</span><b>${tous.filter(enRetard).length}</b></div></div>` : ""}
+        ${CIBLES.length ? `<div class="compteurs" style="margin-top:10px">${Object.entries(STATUTS).map(([k, n]) => `<button class="cpt" data-filtre-st="${k}" aria-pressed="${FILTRE === k}" title="Ne montrer que les facs « ${n} », dans leur lot (re-cliquer pour tout afficher)"><span>${n}</span><b>${cpt[k]}</b></button>`).join("")}<button class="cpt alerte" data-filtre-st="retard" aria-pressed="${FILTRE === "retard"}" title="Ne montrer que les facs à relancer"><span>À relancer aujourd'hui</span><b>${tous.filter(enRetard).length}</b></button></div>
+          ${FILTRE ? `<p class="aide" style="margin-top:8px">Filtre : <b>${FILTRE === "retard" ? "à relancer aujourd'hui" : STATUTS[FILTRE]}</b> · ${nbVus} fac${nbVus > 1 ? "s" : ""} · <a href="#" data-filtre-st="">tout afficher</a></p>` : ""}` : ""}
         ${!dossierPret() ? `<p class="aide" style="margin-top:8px">Remplis ton <a href="#dossier">dossier joueur</a> une fois : Campus fabriquera ensuite l'e-mail de chaque fac.</p>` : ""}
       </section>
       ${bandeauReponses()}
       ${VUE === "liste"
-        ? `${LOTS.map(l => blocListe(l, parLot.get(String(l.id)))).join("")}${blocListe(null, parLot.get("null"))}
+        ? `${LOTS.map(l => montre(String(l.id)) ? blocListe(l, vus(String(l.id)), parLot.get(String(l.id))) : "").join("")}${montre("null") ? blocListe(null, vus("null"), parLot.get("null")) : ""}
+           ${FILTRE && !nbVus ? '<p class="mot">Aucune fac avec ce statut.</p>' : ""}
            <p class="aide">Clique un titre de colonne pour trier, une ligne pour ouvrir la fac. « # » est l'ordre choisi dans l'affichage Icônes.</p>`
-        : `<div class="tableau">${colonne(null, parLot.get("null"))}${LOTS.map(l => colonne(l, parLot.get(String(l.id)))).join("")}</div>
+        : `<div class="tableau">${montre("null") ? colonne(null, vus("null"), parLot.get("null")) : ""}${LOTS.map(l => montre(String(l.id)) ? colonne(l, vus(String(l.id)), parLot.get(String(l.id))) : "").join("")}</div>
+           ${FILTRE && !nbVus ? '<p class="mot">Aucune fac avec ce statut.</p>' : ""}
            <p class="aide">Glisse une fac d'une colonne à l'autre ou au-dessus d'une autre pour changer l'ordre. Sur téléphone, utilise « Déplacer vers… ».</p>`}`;
   }
   async function placer(fid, lotId, avantFid) {
@@ -949,6 +958,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     try {
       if (t.closest("#fen-lot, #fen-gm")) return;     // ces fenêtres gèrent leurs propres clics
       const gmc = t.closest("[data-gm]"); if (gmc && !t.closest("a,button,select") && GM_VUS.has(gmc.dataset.gm)) return fenetreMail(GM_VUS.get(gmc.dataset.gm));
+      const bf = t.closest("[data-filtre-st]"); if (bf) { e.preventDefault(); const k = bf.dataset.filtreSt; FILTRE = k && FILTRE !== k ? k : ""; return rangement(); }
       const bv = t.closest("[data-affichage]"); if (bv) { VUE = bv.dataset.affichage; garder("cc-cibles-vue", VUE); return rangement(); }
       const bt = t.closest("[data-tri]"); if (bt) { const c = bt.dataset.tri; TRI = { col: c, sens: TRI.col === c ? -TRI.sens : 1 }; return rangement(); }
       const tr = t.closest("tr[data-ligne]");
