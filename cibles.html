@@ -865,8 +865,10 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <label class="f">Objet<input id="m-objet" value="${esc(objet)}"></label>
         <label class="f">Message<textarea id="m-corps">${esc(corps)}</textarea></label>
         <div class="rangee"><button class="btn" id="copier">Copier le message</button>
-          ${mail ? `<a class="btn prim" id="ouvrir-gmail" href="https://mail.google.com/mail/" target="_blank" rel="noopener" title="Ouvre un nouveau message Gmail déjà rempli (adresse, objet, texte) : relis-le et clique sur Envoyer, puis reviens ici « Marquer comme envoyé »">✉️ Écrire dans Gmail</a><button class="btn" id="brouillon-gmail" title="Dépose ce message, avec ton CV en pièce jointe, dans les Brouillons de ton Gmail (d'ici 15 minutes). Tu le relis et tu l'envoies depuis Gmail.">📥 Brouillon Gmail + CV</button><a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Autre messagerie</a>` : ""}
-          <button class="btn" id="nouvelle-version">Enregistrer comme nouvelle version</button>
+          <button class="btn" id="nouvelle-version">Enregistrer comme nouvelle version</button></div>
+        <div class="rangee" style="margin-top:10px">
+          ${mail ? `<a class="btn prim" id="ouvrir-gmail" href="https://mail.google.com/mail/" target="_blank" rel="noopener" title="Ouvre un nouveau message Gmail déjà rempli (adresse, objet, texte) : relis-le et clique sur Envoyer, puis reviens ici « Marquer comme envoyé »">✉️ Écrire dans Gmail</a><button class="btn" id="brouillon-gmail" title="Dépose ce message, avec ton CV en pièce jointe, dans les Brouillons de ton Gmail (d'ici 15 minutes). Tu le relis et tu l'envoies depuis Gmail.">📥 Brouillon Gmail + CV</button><a class="btn" id="ouvrir-mail" href="mailto:${esc(mail)}?subject=${encodeURIComponent(objet)}">Autre messagerie</a>` : ""}</div>
+        <div class="rangee envoi-ligne" style="margin-top:8px;align-items:flex-end">
           <label class="f" style="flex:0 1 150px">Envoyé le<input type="date" id="m-date" value="${esc(s.date_envoi || auj())}"></label>
           <button class="btn prim" id="envoye">${s.date_envoi ? "Mettre à jour l'envoi" : "✓ Marquer comme envoyé"}</button><span class="ok" id="ok-msg"></span></div></section>
       <section class="carte"><div class="etape${s.date_reponse ? " fait" : ""}"><span class="num">2</span>La réponse du coach${s.date_reponse ? ` <span class="fait-le">· reçue le ${jour(s.date_reponse)}</span>` : ""}</div>
