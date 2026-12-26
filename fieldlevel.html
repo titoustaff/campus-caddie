@@ -1662,9 +1662,10 @@ function dessinerFiche(t) {
           <div class="fi-actions">
             ${sb && MOI_ID ? `<a class="principal" id="fi-ecrire" href="cibles.html#fac=${encodeURIComponent(t.name)}" title="Ouvre la fac dans Mes cibles (ajoutée dans « À trier » si besoin) avec l'e-mail préparé">✉️ Écrire au coach</a>`
               : (t._contact || {}).email || t.coach_mail ? `<a class="principal" href="mailto:${esc((t._contact || {}).email || t.coach_mail)}">Écrire au coach</a>` : ""}
-            ${t.roster_url ? `<a class="second" href="${esc(t.roster_url)}" target="_blank" rel="noopener">Roster officiel ↗</a>` : ""}
+            ${t.roster_url ? `<a class="second" href="${esc(t.roster_url)}" target="_blank" rel="noopener">${t.site_saison ? "Roster " + esc(t.site_saison.replace(/^(20\d\d)-(\d\d)$/, "$1/20$2")) : "Roster officiel"} ↗</a>` : ""}
             ${t.site ? `<a class="second" href="${esc(t.site)}" target="_blank" rel="noopener">Site de l'université ↗</a>` : ""}
           </div>
+          ${t.site_saison ? `<p class="fi-avert">Le site de la fac n'affiche encore que le roster ${esc(t.site_saison.replace(/^(20\d\d)-(\d\d)$/, "$1/20$2"))} : l'effectif 2026-27 ci-dessus vient de la NJCAA.</p>` : ""}
           <p class="fi-avert">Projection, pas certitude : un senior est un départ probable. À confirmer avec le coach.</p>
         </div>
       </div>
