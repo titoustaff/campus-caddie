@@ -63,6 +63,8 @@ tr.clic:hover td{background:var(--panel2)}
 .st{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:.12rem .55rem;white-space:nowrap}
 .st-a_contacter{background:var(--panel2);color:var(--muted)}
 .st-envoye{background:color-mix(in srgb,var(--chip-juco) 15%,transparent);color:var(--chip-juco)}
+.st-envoi_en_cours{background:color-mix(in srgb,var(--h4) 22%,transparent);color:var(--h4);font-style:italic}
+.avert-envoi{border-left:4px solid var(--h4);background:color-mix(in srgb,var(--h4) 8%,var(--panel))}
 .st-relance{background:color-mix(in srgb,var(--h4) 16%,transparent);color:var(--h4)}
 .st-discussion{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .st-offre{background:var(--accent);color:#fff}
@@ -318,7 +320,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const MOI = window.CC_USER || {};
   const ADMIN = !!window.CC_ADMIN;
   const PAR_NOM = new Map((window.CC_DATA || []).map(t => [t.name, t]));
-  const STATUTS = { a_contacter: "À contacter", envoye: "E-mail envoyé", relance: "Relancé", discussion: "En discussion", offre: "Offre reçue", refus: "Refus / pas de place", ecarte: "Écartée" };
+  const STATUTS = { a_contacter: "À contacter", envoi_en_cours: "⏳ Envoi en attente de Gmail", envoye: "E-mail envoyé", relance: "Relancé", discussion: "En discussion", offre: "Offre reçue", refus: "Refus / pas de place", ecarte: "Écartée" };
   const ORDRE = Object.keys(STATUTS);
   const TYPES = { envoi: "E-mail envoyé", relance: "Relance", appel: "Appel / WhatsApp", reponse: "Réponse du coach", offre: "Offre", refus: "Refus", note: "Note" };
   const LOTS = [["1", "Lot 1 — On peut payer", "≤ 19 700 $, aucune aide nécessaire"], ["1 bis", "Lot 1 bis — Partir à tout prix", "grosses équipes au soleil, équipes faibles du Sud, le Nord en dernier recours"],
@@ -538,8 +540,15 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
         <div>${jr.map(e => `<div class="entree"><span>${jour(e.date)}</span><span class="t">${esc(TYPES[e.type] || e.type)}</span><p>${esc(e.resume)}${e.par && e.par !== MOI.email ? `\n<span class="mot">par ${esc(e.par)}</span>` : ""}</p><button class="suppr" data-suppr="${e.id}" title="Supprimer">×</button></div>`).join("") || '<p class="mot">Aucun échange pour l\'instant.</p>'}</div></section>
     </div></div>`;
     { const g = $("ouvrir-gmail");      // Gmail web : nouveau message rempli (rien n'est envoyé sans clic sur Envoyer)
-      if (g) g.addEventListener("click", () => { g.href = "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=" + encodeURIComponent(mail)
-        + "&su=" + encodeURIComponent($("m-objet").value) + "&body=" + encodeURIComponent($("m-corps").value); }); }
+      if (g) g.addEventListener("click", e => {
+        // garde-fou anti-doublon : Gmail ne confirme l'envoi qu'à la synchro suivante (15 min)
+        const s = f.s || {};
+        if (f.statut === "envoi_en_cours" && !confirm(`Un envoi est déjà en attente${s.envoi_demande ? " depuis le " + new Date(s.envoi_demande).toLocaleString("fr-FR") : ""} : Gmail ne l'a pas encore confirmé.\n\nRegarde d'abord dans Gmail → Envoyés.\nOuvrir quand même un nouveau message ?`)) { e.preventDefault(); return; }
+        if (f.statut !== "envoi_en_cours" && s.date_envoi && !confirm(`Un mail a déjà été envoyé à ce coach le ${s.date_envoi}.\n\nC'est bien une relance voulue ?`)) { e.preventDefault(); return; }
+        g.href = "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=" + encodeURIComponent(mail)
+          + "&su=" + encodeURIComponent($("m-objet").value) + "&body=" + encodeURIComponent($("m-corps").value);
+        enregistrer(id, { envoi_demande: new Date().toISOString(), ...(f.statut === "a_contacter" ? { statut: "envoi_en_cours" } : {}) }).then(route).catch(erreur);
+      }); }
     ["o-sport", "o-aca", "o-autre"].forEach(i => $(i).addEventListener("input", () => {
       const v = k => montant($(k).value) || 0;
       $("o-reste").textContent = f.cout == null ? "—" : fmt(f.cout - v("o-sport") - v("o-aca") - v("o-autre"));
@@ -609,7 +618,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
           const vid = (MODIFIE || COURANTE == null) ? await nouvelleVersion(id) : COURANTE;
           ok(await sb.from("versions_message").update({ envoyee: false }).eq("user_id", QUI).eq("fac_id", id).neq("id", vid));
           ok(await sb.from("versions_message").update({ envoyee: true }).eq("id", vid));
-          await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value, date_envoi: d, relance: plus(d, 14),
+          await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value, date_envoi: d, relance: plus(d, 14), envoi_demande: null,
                                   statut: ORDRE.indexOf(avant) < ORDRE.indexOf("envoye") ? "envoye" : avant });
           await noter(id, "envoi", "E-mail envoyé — " + $("m-objet").value, d); await route(); break;
         }

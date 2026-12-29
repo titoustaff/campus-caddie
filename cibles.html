@@ -63,6 +63,8 @@ tr.clic:hover td{background:var(--panel2)}
 .st{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:.12rem .55rem;white-space:nowrap}
 .st-a_contacter{background:var(--panel2);color:var(--muted)}
 .st-envoye{background:color-mix(in srgb,var(--chip-juco) 15%,transparent);color:var(--chip-juco)}
+.st-envoi_en_cours{background:color-mix(in srgb,var(--h4) 22%,transparent);color:var(--h4);font-style:italic}
+.avert-envoi{border-left:4px solid var(--h4);background:color-mix(in srgb,var(--h4) 8%,var(--panel))}
 .st-relance{background:color-mix(in srgb,var(--h4) 16%,transparent);color:var(--h4)}
 .st-discussion{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .st-offre{background:var(--accent);color:#fff}
@@ -436,7 +438,7 @@ body:not(.cc-admin) td.fiche,body:not(.cc-admin) th[data-sort="fiche"],body:not(
   const MOI = window.CC_USER || {};
   const ADMIN = !!window.CC_ADMIN, CONTACTS = !!window.CC_CONTACTS;
   const PAR_NOM = new Map((window.CC_DATA || []).map(t => [t.name, t]));
-  const STATUTS = { a_contacter: "À contacter", envoye: "E-mail envoyé", relance: "Relancé", discussion: "En discussion", offre: "Offre reçue", refus: "Refus / pas de place", ecarte: "Écartée" };
+  const STATUTS = { a_contacter: "À contacter", envoi_en_cours: "⏳ Envoi en attente de Gmail", envoye: "E-mail envoyé", relance: "Relancé", discussion: "En discussion", offre: "Offre reçue", refus: "Refus / pas de place", ecarte: "Écartée" };
   const ORDRE = Object.keys(STATUTS);
   const TYPES = { envoi: "E-mail envoyé", relance: "Relance", appel: "Appel / WhatsApp", reponse: "Réponse du coach", offre: "Offre", refus: "Refus", note: "Note" };
   const DIVN = { "NJCAA I": "NJCAA D1", "NJCAA II": "NJCAA D2", "NJCAA III": "NJCAA D3", D1: "NCAA D1", D2: "NCAA D2", D3: "NCAA D3" };
@@ -858,6 +860,11 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
     const cour = VERS.find(x => x.id === COURANTE), s = f.s;
     const objet = cour ? (cour.objet || "") : (s.objet || ""), corps = cour ? cour.corps : (s.message || "");
     const mail = contact && contact.email, tel = String((contact && contact.tel) || "").replace(/[^\d+]/g, "");
+    // envoi en attente : clic sur Gmail/brouillon dans Caddie, pas encore vu par le script Gmail (synchro toutes les 15 min)
+    const envois = gmail.filter(x => x.sens === "envoi");
+    const attente = s.envoi_demande && !envois.some(x => new Date(x.quand) >= new Date(s.envoi_demande)) ? s.envoi_demande : null;
+    const attenteVieille = attente && Date.now() - new Date(attente) > 3600e3;
+    ENVOI = { mail, envois, attente };
     const lot = LOTS.find(l => l.id === f.c.lot_id);
     $("vue").innerHTML = entete("Mes cibles") + `
     <section class="carte tete"><a href="#" class="aide">← mes cibles</a>
@@ -867,6 +874,9 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <div class="ch"><span>Statut</span><b><span class="st st-${f.statut}">${STATUTS[f.statut]}</span></b></div>
         <div class="ch"><span>Prochaine relance</span><b class="${enRetard(f) ? "retard" : ""}">${s.relance ? jour(s.relance) : "—"}</b></div></div></section>
     <div class="deux"><div class="col">
+      ${attente ? `<section class="carte avert-envoi"><b>⏳ Message ouvert dans Gmail le ${quandV(attente)}, en attente de la confirmation de Gmail</b>
+        <p>${attenteVieille ? "Toujours rien vu après plus d'une heure : regarde dans Gmail → <b>Envoyés</b>. S'il n'y est pas, il n'est pas parti." : "Gmail confirme l'envoi d'ici 15 minutes environ : la fiche passera alors à « E-mail envoyé ». <b>Ne le renvoie pas en attendant.</b>"}</p>
+        <div class="rangee"><button class="btn" id="annuler-envoi">Il n'est pas parti : annuler l'attente</button></div></section>` : ""}
       <section class="carte"><div class="etape${s.date_envoi ? " fait" : ""}"><span class="num">1</span>Le message${s.date_envoi ? ` <span class="fait-le">· envoyé le ${jour(s.date_envoi)}</span>` : ""}</div>
         <div class="genere"><button class="btn prim" id="generer">🪄 Générer l'e-mail avec Campus</button>
           <span class="aide">${dossierPret() ? "Accroche tirée des faits de la fac + ton dossier + la demande adaptée à ton budget et à ton niveau." : 'Remplis d\'abord ton <a href="#dossier">dossier joueur</a>.'}</span></div>
@@ -914,12 +924,28 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         <div>${jr.map(e => `<div class="entree"><span>${jour(e.date)}</span><span class="t">${esc(TYPES[e.type] || e.type)}</span><p>${esc(e.resume)}</p><button class="suppr" data-suppr="${e.id}" title="Supprimer">×</button></div>`).join("") || '<p class="mot">Aucun échange pour l\'instant.</p>'}</div></section>
     </div></div>`;
     { const g = $("ouvrir-gmail");      // Gmail web : nouveau message rempli (rien n'est envoyé sans clic sur Envoyer)
-      if (g) g.addEventListener("click", () => { g.href = "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=" + encodeURIComponent(mail)
-        + "&su=" + encodeURIComponent($("m-objet").value) + "&body=" + encodeURIComponent($("m-corps").value); }); }
+      if (g) g.addEventListener("click", e => {
+        if (!avantEnvoi()) { e.preventDefault(); return; }
+        g.href = "https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=" + encodeURIComponent(mail)
+          + "&su=" + encodeURIComponent($("m-objet").value) + "&body=" + encodeURIComponent($("m-corps").value);
+        marquerAttente(id).catch(erreur); }); }
     ["o-sport", "o-aca", "o-autre"].forEach(i => $(i).addEventListener("input", () => {
       const v = k => montant($(k).value) || 0; $("o-reste").textContent = f.cout == null ? "—" : fmt(f.cout - v("o-sport") - v("o-aca") - v("o-autre"));
     }));
     ["m-objet", "m-corps"].forEach(i => $(i).addEventListener("input", () => { MODIFIE = true; $("v-etat").innerHTML = "<b>Texte modifié</b> : pas encore enregistré."; const a = $("ouvrir-mail"); if (a) a.href = `mailto:${mail}?subject=${encodeURIComponent($("m-objet").value)}`; }));
+  }
+  // ------------------------------------------------------------ garde-fou anti-doublon (un seul envoi à la fois)
+  var ENVOI = ENVOI || { mail: null, envois: [], attente: null };
+  function avantEnvoi() {
+    const { mail, envois, attente } = ENVOI;
+    if (attente) return confirm(`Un envoi à ${mail} est déjà en attente depuis le ${quandV(attente)} : Gmail ne l'a pas encore confirmé.\n\nRegarde d'abord dans Gmail → Envoyés.\nOuvrir quand même un nouveau message ?`);
+    if (envois.length) return confirm(`Dernier mail envoyé à ce coach : le ${quandV(envois[0].quand)} (« ${envois[0].objet || ""} »).\n\nC'est bien une relance voulue ?`);
+    return true;
+  }
+  async function marquerAttente(fid) {
+    const avant = (SUIVI.get(fid) || {}).statut || "a_contacter";
+    await enregistrer(fid, { envoi_demande: new Date().toISOString(), ...(avant === "a_contacter" ? { statut: "envoi_en_cours" } : {}) });
+    await charger(); await pageFac(fid);
   }
   async function nouvelleVersion(fid, objet, corps, auteur) {
     const r = await sb.from("versions_message").insert({ user_id: QUI, fac_id: fid, objet, corps, auteur: auteur || MOI.email || null, origine: COURANTE }).select("id").single();
@@ -994,10 +1020,17 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
         case "brouillon-gmail": {
           const ct = CONTACTS ? (await sb.rpc("contact", { p_id: id })).data : null, a = ct && ct.email;
           if (!a) return alert("Pas d'e-mail de coach pour cette fac.");
+          if (!avantEnvoi()) return;
           const vid = (MODIFIE || COURANTE == null) ? await nouvelleVersion(id, $("m-objet").value, $("m-corps").value) : COURANTE;
           const r = await sb.from("gmail_brouillons").insert({ user_id: QUI, fac_id: id, version_id: vid, a, objet: $("m-objet").value, corps: $("m-corps").value, avec_cv: true });
           if (r.error) return alert("Brouillon impossible : la liaison Gmail n'est pas installée ? (" + r.error.message + ")");
-          return montre("ok-msg", "📥 Demandé : le brouillon (avec le CV) arrive dans Gmail → Brouillons d'ici 15 minutes.");
+          await marquerAttente(id);
+          return montre("ok-msg", "📥 Demandé : le brouillon (avec le CV) arrive dans Gmail → Brouillons d'ici 15 minutes. Envoie-le une seule fois.");
+        }
+        case "annuler-envoi": {
+          const avant = (SUIVI.get(id) || {}).statut;
+          await enregistrer(id, { envoi_demande: null, ...(avant === "envoi_en_cours" ? { statut: "a_contacter" } : {}) });
+          await charger(); return pageFac(id);
         }
         case "generer": {
           if (!dossierPret()) { location.hash = "dossier"; return; }
@@ -1011,7 +1044,7 @@ ${sansTrous(remplir(D("signature") || "{prenom} {nom}"))}`;
           const vid = (MODIFIE || COURANTE == null) ? await nouvelleVersion(id, $("m-objet").value, $("m-corps").value) : COURANTE;
           ok(await sb.from("versions_message").update({ envoyee: false }).eq("user_id", QUI).eq("fac_id", id).neq("id", vid));
           ok(await sb.from("versions_message").update({ envoyee: true }).eq("id", vid));
-          await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value, date_envoi: d, relance: plus(d, 14), statut: ORDRE.indexOf(avant) < ORDRE.indexOf("envoye") ? "envoye" : avant });
+          await enregistrer(id, { objet: $("m-objet").value, message: $("m-corps").value, date_envoi: d, relance: plus(d, 14), envoi_demande: null, statut: ORDRE.indexOf(avant) < ORDRE.indexOf("envoye") ? "envoye" : avant });
           await noter(id, "envoi", "E-mail envoyé — " + $("m-objet").value, d); return route();
         }
         case "reponse": {
